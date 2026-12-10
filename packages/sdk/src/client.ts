@@ -122,6 +122,32 @@ export interface SearchResultItem {
   [key: string]: unknown;
 }
 
+export interface AiContextOptions extends RequestOptions<AiContextResult> {
+  query: string;
+  types?: readonly string[];
+  limit?: number;
+  maxChars?: number;
+}
+
+export interface AiContextSource {
+  type: string;
+  slug: string;
+  title: string;
+  snippet: string;
+  publishedAt: string | null;
+}
+
+export interface AiContextResult {
+  query: string;
+  contextText: string;
+  sources: AiContextSource[];
+  meta: {
+    mode: "fts";
+    totalCandidates: number;
+    truncated: boolean;
+  };
+}
+
 export class KlozonClientError extends Error {
   readonly code: string;
   readonly status?: number;
@@ -158,6 +184,7 @@ export interface KlozonClient<TMap = ContentMap> {
     options?: SingletonOptions<T, TMap>,
   ): Promise<ApiResponse<ContentRecord<T, TMap> | null>>;
   search(query: string, options?: SearchOptions): Promise<ApiResponse<SearchResultItem[]>>;
+  getAiContext(options: AiContextOptions): Promise<ApiResponse<AiContextResult>>;
   intake(
     type: string,
     payload: Record<string, unknown>,
@@ -321,6 +348,61 @@ export function createKlozonClient<TMap = ContentMap>(
         pageSize: options?.pageSize !== undefined ? String(options.pageSize) : undefined,
       });
       return executeGet(url, options);
+    },
+
+    async getAiContext(options: AiContextOptions): Promise<ApiResponse<AiContextResult>> {
+      const url = buildUrl("/api/v1/ai/context", {});
+      const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        controller.abort(new KlozonClientError(`Request timed out after ${timeoutMs}ms`, "TIMEOUT"));
+      }, timeoutMs);
+      try {
+        const extraInit = config.requestInitFactory?.({ url, method: "POST" }) ?? {};
+        const res = await fetchFn(url, {
+          ...extraInit,
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            ...config.headers,
+            ...options.headers,
+          },
+          body: JSON.stringify({
+            site: options.site ?? config.site,
+            query: options.query,
+            types: options.types,
+            limit: options.limit,
+            maxChars: options.maxChars,
+          }),
+          signal: controller.signal,
+        });
+        const body = (await res.json()) as ApiResponse<AiContextResult>;
+        if (!res.ok || !body.ok) {
+          throw new KlozonClientError(
+            body.error?.message ?? `HTTP ${res.status}`,
+            body.error?.code ?? "HTTP_ERROR",
+            res.status,
+          );
+        }
+        return body;
+      } catch (err) {
+        if (options.fallback !== undefined) {
+          config.onError?.(err, { url });
+          return {
+            ok: false,
+            data: options.fallback,
+            error: {
+              code: err instanceof KlozonClientError ? err.code : "DEGRADED",
+              message: err instanceof Error ? err.message : String(err),
+            },
+            degraded: true,
+          };
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
     },
 
     async intake(

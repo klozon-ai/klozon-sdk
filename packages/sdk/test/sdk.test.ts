@@ -107,6 +107,39 @@ test("createKlozonClient: singleton, get, search, and intake", async () => {
   assert.equal(klz.mediaUrl("images/hero.png"), "https://cdn.example.com/assets/images/hero.png");
 });
 
+test("getAiContext sends the site-scoped request and returns the response envelope", async () => {
+  const data = {
+    query: "pricing",
+    contextText: "[1] Product\nPricing information",
+    sources: [{ type: "product", slug: "widget", title: "Product", snippet: "Pricing information", publishedAt: null }],
+    meta: { mode: "fts", totalCandidates: 1, truncated: false },
+  };
+  const mockFetch: typeof fetch = async (input, init) => {
+    assert.equal(String(input), "http://localhost:8080/api/v1/ai/context");
+    assert.equal(init?.method, "POST");
+    assert.equal((init?.headers as Record<string, string>)["Content-Type"], "application/json");
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      site: "override", query: "pricing", types: ["product"], limit: 3, maxChars: 2000,
+    });
+    return new Response(JSON.stringify({ ok: true, data, error: null }), { status: 200 });
+  };
+  const client = createKlozonClient({ baseUrl: "http://localhost:8080", site: "default-site", fetch: mockFetch });
+  const result = await client.getAiContext({ site: "override", query: "pricing", types: ["product"], limit: 3, maxChars: 2000 });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data, data);
+});
+
+test("getAiContext propagates capability errors", async () => {
+  const client = createKlozonClient({
+    baseUrl: "http://localhost:8080", site: "disabled",
+    fetch: async (_input, init) => {
+      assert.equal(JSON.parse(String(init?.body)).site, "disabled");
+      return new Response(JSON.stringify({ ok: false, data: null, error: { code: "FEATURE_DISABLED", message: "disabled" } }), { status: 403 });
+    },
+  });
+  await assert.rejects(client.getAiContext({ query: "pricing" }), (err: any) => err.code === "FEATURE_DISABLED" && err.status === 403);
+});
+
 test("resolveMediaUrl handles relative, absolute, and empty keys", () => {
   assert.equal(resolveMediaUrl(""), "");
   assert.equal(resolveMediaUrl(null), "");
