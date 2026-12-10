@@ -1,0 +1,13 @@
+---
+import type { SeoHeadProps } from "./index.js";
+
+type Props = SeoHeadProps;
+
+const { title, description, canonical, jsonLd } = Astro.props;
+const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd) : "";
+---
+
+<title>{title}</title>
+{description && <meta name="description" content={description} />}
+{canonical && <link rel="canonical" href={canonical} />}
+{serializedJsonLd && <script type="application/ld+json" set:html={serializedJsonLd} />}

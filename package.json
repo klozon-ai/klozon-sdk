@@ -1,0 +1,13 @@
+{
+  "name": "klozon-monorepo",
+  "private": true,
+  "scripts": {
+    "typecheck": "pnpm --filter \"./packages/*\" typecheck",
+    "build": "pnpm --filter \"./packages/*\" build",
+    "test": "pnpm --filter \"./packages/*\" test"
+  },
+  "devDependencies": {
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.2"
+  }
+}
