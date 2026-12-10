@@ -169,6 +169,8 @@ export interface SiteConfig {
   title: string;
   type?: string;
   updated_at?: string;
+  /** Outbound webhook subscriptions (event_type, url, secret) */
+  webhooks?: unknown[];
 }
 
 export interface ContentMap {
