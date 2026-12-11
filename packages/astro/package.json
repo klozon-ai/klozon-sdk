@@ -23,8 +23,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/klozon/klz.git",
-    "directory": "sdk/packages/astro"
+    "url": "git+https://github.com/klozon-ai/sdk.git",
+    "directory": "packages/astro/package.json"
   },
   "engines": {
     "node": ">=20.19.0"

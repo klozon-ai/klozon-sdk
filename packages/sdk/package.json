@@ -21,8 +21,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/klozon/klz.git",
-    "directory": "sdk/packages/sdk"
+    "url": "git+https://github.com/klozon-ai/sdk.git",
+    "directory": "packages/sdk/package.json"
   },
   "engines": {
     "node": ">=20.0.0"
