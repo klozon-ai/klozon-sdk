@@ -1,19 +1,39 @@
 {
   "name": "@klozon/sdk",
   "version": "0.1.0",
+  "description": "Framework-agnostic TypeScript client and SEO tools for Klozon",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klozon/klz.git",
+    "directory": "sdk/packages/sdk"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsup src/index.ts --format esm --dts --clean",
-    "test": "node --test test/sdk.test.ts"
+    "test": "node --test test/*.test.ts",
+    "test:package": "node test/package.test.mjs"
   }
 }
