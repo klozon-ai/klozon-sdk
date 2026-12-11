@@ -5,7 +5,7 @@ import { readCachedArtifact, defaultCacheDirectory, storeArtifact, type CachedAr
 import { StarterError } from "./errors.ts";
 import { assertRemoteUrl, fetchBuffer } from "./http.ts";
 
-export const DEFAULT_STARTERS_URL = "https://starters.klozon.com/starters.json";
+export const DEFAULT_STARTERS_URL = "https://raw.githubusercontent.com/MQEnergy/klozon-releases/main/starters.json";
 export const DEFAULT_NPM_REGISTRY = "https://registry.npmjs.org";
 export const MAX_STARTERS_BYTES = 256 * 1024;
 export const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
