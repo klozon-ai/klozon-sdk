@@ -28,11 +28,16 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Adapters resolve @klozon/sdk through its package exports, which point at
+      # dist/. Build the core first; a fresh checkout has no build artifacts.
+      - name: Build core SDK
+        run: pnpm --filter @klozon/sdk build
+
+      - name: Build packages
+        run: pnpm build
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Test
         run: pnpm test
-
-      - name: Build
-        run: pnpm build
