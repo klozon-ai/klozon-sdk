@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Publish @klozon/* packages to npm in dependency order.
+#
+# Prerequisites (check before running; this script does not publish blindly):
+#   1. `npm login` — the current machine is NOT authenticated.
+#      Your account must have publish rights for the @klozon scope.
+#   2. All package versions in packages/*/package.json match the SDK version
+#      pinned in the engine's template.yaml and remote/types.go (currently 0.1.0).
+#   3. `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm test` are green.
+#
+# Usage:
+#   ./scripts/publish.sh --dry-run   # verify tarballs, publish nothing
+#   ./scripts/publish.sh             # actually publish (irreversible)
+#
+# npm versions are immutable: never republish a version with different bytes.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+DRY_RUN=0
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+
+# --- preflight ---------------------------------------------------------------
+if [[ $DRY_RUN -eq 0 ]]; then
+  if ! npm whoami >/dev/null 2>&1; then
+    echo "ERROR: not logged in to npm. Run 'npm login' first." >&2
+    exit 1
+  fi
+  echo "npm identity: $(npm whoami)"
+fi
+
+for pkg in sdk astro next nuxt svelte create-site; do
+  version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
+  echo "  @klozon/$pkg@$version"
+done
+
+# Build from scratch so dist/ matches the committed sources.
+pnpm build
+
+# Verify workspace:* is rewritten to a concrete version in packed tarballs.
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+(cd packages/astro && pnpm pack --pack-destination "$tmpdir" >/dev/null)
+astro_dep="$(tar xOf "$tmpdir"/klozon-astro-*.tgz package/package.json \
+  | python3 -c "import json,sys;print(json.load(sys.stdin)['dependencies']['@klozon/sdk'])")"
+if [[ "$astro_dep" == workspace:* ]]; then
+  echo "ERROR: workspace protocol leaked into the tarball" >&2
+  exit 1
+fi
+echo "packed @klozon/astro depends on @klozon/sdk@$astro_dep"
+
+# --- publish -----------------------------------------------------------------
+# sdk first: every adapter declares a hard dependency on it. pnpm publish -r
+# resolves the topological order, but we make it explicit for auditability.
+PKGS=(sdk astro next nuxt svelte create-site)
+
+if [[ $DRY_RUN -eq 1 ]]; then
+  echo "--- DRY RUN (nothing will be published) ---"
+  pnpm publish -r --dry-run --no-git-checks
+  exit 0
+fi
+
+for pkg in "${PKGS[@]}"; do
+  echo "--- publishing @klozon/$pkg ---"
+  (cd "packages/$pkg" && pnpm publish --registry https://registry.npmjs.org --access public --no-git-checks)
+done
+
+# --- verify ------------------------------------------------------------------
+for pkg in "${PKGS[@]}"; do
+  version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
+  published="$(npm view "@klozon/$pkg@$version" version 2>/dev/null || true)"
+  if [[ "$published" != "$version" ]]; then
+    echo "ERROR: @klozon/$pkg@$version not visible on npm" >&2
+    exit 1
+  fi
+  echo "verified @klozon/$pkg@$published"
+done
+
+echo "SDK packages published. Next: publish the starter (see docs/starter-publishing.md),"
+echo "then update starters/registry/starters.json with the new tarball digest and"
+echo "copy it to the klozon-releases repository root."
