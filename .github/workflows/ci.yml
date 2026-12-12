@@ -13,8 +13,20 @@ jobs:
   packages:
     name: TypeScript packages
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
     steps:
+      # create-site's shared-fixtures test imports the engine's fixture
+      # generator from the sibling checkout (../../../../klozon).
       - uses: actions/checkout@v4
+        with:
+          path: sdk
+
+      - uses: actions/checkout@v4
+        with:
+          repository: klozon-ai/klozon
+          path: klozon
 
       - uses: pnpm/action-setup@v4
         with:
@@ -24,6 +36,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: sdk/pnpm-lock.yaml
 
       - name: Install
         run: pnpm install --frozen-lockfile
