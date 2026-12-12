@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@klozon/sdk": "workspace:*"
+    "@klozon/core": "workspace:*"
   },
   "peerDependencies": {
     "next": ">=14.0.0"

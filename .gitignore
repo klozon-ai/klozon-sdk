@@ -3,3 +3,4 @@ dist/
 .pnpm-store/
 .history/
 .workbuddy-ai/
+.workbuddy/

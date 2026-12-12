@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@klozon/sdk": "workspace:*"
+    "@klozon/core": "workspace:*"
   },
   "peerDependencies": {
     "nuxt": ">=3.0.0"

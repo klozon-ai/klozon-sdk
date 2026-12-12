@@ -6,7 +6,7 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 
 | Package | Purpose |
 | --- | --- |
-| [`@klozon/sdk`](packages/sdk/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
+| [`@klozon/core`](packages/core/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
 | `@klozon/next` | Next.js App Router client, cache tags, and Metadata helpers |
 | `@klozon/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
 | [`@klozon/astro`](packages/astro/README.md) | Astro integration and client factory |
@@ -23,10 +23,10 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 Install the core SDK:
 
 ```sh
-npm install @klozon/sdk
+npm install @klozon/core
 ```
 
-Optionally install a framework adapter (each adapter depends on `@klozon/sdk`):
+Optionally install a framework adapter (each adapter depends on `@klozon/core`):
 
 ```sh
 npm install @klozon/next next
@@ -43,7 +43,7 @@ npm install @klozon/svelte @sveltejs/kit
 Pass the Klozon API base URL when creating a client. Use `site` to set the default site; individual requests can override it.
 
 ```ts
-import { createKlozonClient } from "@klozon/sdk";
+import { createKlozonClient } from "@klozon/core";
 
 type ContentSchema = {
   product: {
@@ -83,7 +83,7 @@ if (response.ok) {
 - `intake(type, payload, options)`: Submit data to the intake API.
 - `mediaUrl(key)`: Resolve a media key to a full URL.
 
-Requests return `ApiResponse<T>`, which includes `ok`, `data`, and `error`. Paginated responses may also include `meta.pagination`. Network and API errors throw `KlozonClientError`; read requests can use `fallback` to provide fallback data. See [`KlozonClientConfig`](packages/sdk/src/client.ts) for additional options (`timeoutMs`, `headers`, a custom `fetch`, `requestInitFactory`, and `onError`).
+Requests return `ApiResponse<T>`, which includes `ok`, `data`, and `error`. Paginated responses may also include `meta.pagination`. Network and API errors throw `KlozonClientError`; read requests can use `fallback` to provide fallback data. See [`KlozonClientConfig`](packages/core/src/client.ts) for additional options (`timeoutMs`, `headers`, a custom `fetch`, `requestInitFactory`, and `onError`).
 
 ## Framework Adapters
 
@@ -140,12 +140,12 @@ export default defineConfig({
 });
 ```
 
-Render SEO tags directly in your layout. `@klozon/sdk` provides the JSON-LD
+Render SEO tags directly in your layout. `@klozon/core` provides the JSON-LD
 builders, so the head markup stays in your own project:
 
 ```astro
 ---
-import { buildJsonLd } from "@klozon/sdk";
+import { buildJsonLd } from "@klozon/core";
 
 const jsonLd = buildJsonLd({ kind: "WebSite", siteUrl: Astro.url.origin, data: siteConfig });
 const serialized = JSON.stringify(jsonLd);

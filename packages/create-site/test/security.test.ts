@@ -39,8 +39,8 @@ for (const [name, files, code] of [
   ["missing manifest", starterFiles({ manifest: undefined, template: { manifest: "missing.json" } }), "INVALID_MANIFEST"],
   ["incompatible engine", starterFiles({ template: { frameworks: { astro: { version: "1.0.0", directory: "astro", engine: ">=99.0.0", sdk: "0.1.0" } } } }), "INCOMPATIBLE_ENGINE"],
   ["unsupported capability", starterFiles({ template: { capabilities: ["secretsAdmin"] } }), "INCOMPATIBLE_CAPABILITY"],
-  ["local dependency", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/sdk": "file:../../sdk" } } }), "UNSAFE_PACKAGE"],
-  ["workspace override", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/sdk": "workspace:*" } } }), "UNSAFE_PACKAGE"],
+  ["local dependency", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/core": "file:../../sdk" } } }), "UNSAFE_PACKAGE"],
+  ["workspace override", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/core": "workspace:*" } } }), "UNSAFE_PACKAGE"],
   ["backend files", starterFiles({ extra: [{ path: "package/astro/data/site.db", contents: "not allowed" }] }), "UNSAFE_PACKAGE"],
 ] as const) {
   test(`unsafe or incompatible package leaves no project: ${name}`, () => assertFailedGeneration(files, code));

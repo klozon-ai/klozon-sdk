@@ -1,9 +1,9 @@
 # @klozon/nuxt
 
-Nuxt composables and Nitro cache helpers backed by `@klozon/sdk`.
+Nuxt composables and Nitro cache helpers backed by `@klozon/core`.
 
 ```sh
-pnpm add @klozon/nuxt @klozon/sdk nuxt
+pnpm add @klozon/nuxt @klozon/core nuxt
 ```
 
 ## Usage

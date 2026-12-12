@@ -1,4 +1,4 @@
-import { createKlozonClient, type KlozonClientConfig } from "@klozon/sdk";
+import { createKlozonClient, type KlozonClientConfig } from "@klozon/core";
 
 export interface NextFetchCacheConfig {
   revalidate?: number | false;
@@ -69,7 +69,7 @@ export function deriveKlozonCacheTags(url: string, prefix = "klozon"): string[] 
 }
 
 /**
- * Thin Next.js App Router wrapper delegating to @klozon/sdk with next.tags and next.revalidate injection.
+ * Thin Next.js App Router wrapper delegating to @klozon/core with next.tags and next.revalidate injection.
  */
 export function createNextKlozonClient(config: KlozonNextClientConfig) {
   const { revalidate, tags: baseTags, tagPrefix = "klozon", requestInitFactory, ...sdkConfig } = config;

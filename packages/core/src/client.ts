@@ -2,7 +2,7 @@ import { resolveMediaUrl } from "./media.js";
 
 /**
  * Open interface meant to be augmented by consumer projects via
- * `klz schema export --ts --module @klozon/sdk`.
+ * `klz schema export --ts --module @klozon/core`.
  */
 export interface ContentMap {}
 

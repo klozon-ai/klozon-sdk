@@ -32,7 +32,7 @@ if [[ $DRY_RUN -eq 0 ]]; then
   echo "npm identity: $(npm whoami)"
 fi
 
-for pkg in sdk astro next nuxt svelte create-site; do
+for pkg in core astro next nuxt svelte create-site; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
   echo "  @klozon/$pkg@$version"
 done
@@ -45,17 +45,17 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 (cd packages/astro && pnpm pack --pack-destination "$tmpdir" >/dev/null)
 astro_dep="$(tar xOf "$tmpdir"/klozon-astro-*.tgz package/package.json \
-  | python3 -c "import json,sys;print(json.load(sys.stdin)['dependencies']['@klozon/sdk'])")"
+  | python3 -c "import json,sys;print(json.load(sys.stdin)['dependencies']['@klozon/core'])")"
 if [[ "$astro_dep" == workspace:* ]]; then
   echo "ERROR: workspace protocol leaked into the tarball" >&2
   exit 1
 fi
-echo "packed @klozon/astro depends on @klozon/sdk@$astro_dep"
+echo "packed @klozon/astro depends on @klozon/core@$astro_dep"
 
 # --- publish -----------------------------------------------------------------
-# sdk first: every adapter declares a hard dependency on it. pnpm publish -r
+# core first: every adapter declares a hard dependency on it. pnpm publish -r
 # resolves the topological order, but we make it explicit for auditability.
-PKGS=(sdk astro next nuxt svelte create-site)
+PKGS=(core astro next nuxt svelte create-site)
 
 if [[ $DRY_RUN -eq 1 ]]; then
   echo "--- DRY RUN (nothing will be published) ---"

@@ -11,7 +11,7 @@ test("SDK package publishes runtime, declarations, and license", () => {
   assert.equal(manifest.license, "Apache-2.0");
   assert.equal(manifest.publishConfig.access, "public");
   assert.ok(manifest.engines.node);
-  assert.equal(manifest.repository.directory, "packages/sdk");
+  assert.equal(manifest.repository.directory, "packages/core");
   for (const path of ["dist/index.js", "dist/index.d.ts", "LICENSE", "README.md"]) {
     assert.ok(existsSync(join(packageRoot, path)), `missing publish file: ${path}`);
   }

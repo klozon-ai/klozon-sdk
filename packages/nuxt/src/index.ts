@@ -11,7 +11,7 @@ import {
   type ListOptions,
   type ProjectedItem,
   type SingletonOptions,
-} from "@klozon/sdk";
+} from "@klozon/core";
 
 export type NuxtUseAsyncDataFn = <T>(
   key: string,
@@ -50,7 +50,7 @@ export function buildKlozonAsyncKey(scope: string, params?: Record<string, unkno
 }
 
 /**
- * Thin wrapper delegating directly to @klozon/sdk createKlozonClient.
+ * Thin wrapper delegating directly to @klozon/core createKlozonClient.
  */
 export function createNuxtKlozonClient<TMap = ContentMap>(
   config: KlozonClientConfig,
@@ -70,7 +70,7 @@ function resolveUseAsyncData(custom?: NuxtUseAsyncDataFn): NuxtUseAsyncDataFn {
 }
 
 /**
- * Create Nuxt composables backed by @klozon/sdk and Nuxt useAsyncData.
+ * Create Nuxt composables backed by @klozon/core and Nuxt useAsyncData.
  */
 export function createKlozonNuxtComposables<TMap = ContentMap>(
   client: KlozonClient<TMap>,

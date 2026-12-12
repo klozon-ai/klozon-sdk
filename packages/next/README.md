@@ -3,7 +3,7 @@
 Next.js App Router client, deterministic cache tags, and metadata helpers for Klozon.
 
 ```sh
-pnpm add @klozon/next @klozon/sdk next
+pnpm add @klozon/next @klozon/core next
 ```
 
 ## Usage
@@ -25,6 +25,6 @@ export const metadata = buildNextMetadata({
 });
 ```
 
-`createNextKlozonClient` wraps `@klozon/sdk` and injects `next.tags` / `next.revalidate`
+`createNextKlozonClient` wraps `@klozon/core` and injects `next.tags` / `next.revalidate`
 into every request. Cache tags are derived from the request URL by
 `deriveKlozonCacheTags(url, prefix?)`, so revalidation stays stable across renders.

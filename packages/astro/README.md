@@ -3,12 +3,12 @@
 Astro integration and client factory for Klozon sites.
 
 ```sh
-pnpm add @klozon/astro @klozon/sdk astro
+pnpm add @klozon/astro @klozon/core astro
 ```
 
 ## Release verification (maintainers)
 
-Build both packages and run `pnpm --filter @klozon/sdk --filter @klozon/astro pack`.
+Build both packages and run `pnpm --filter @klozon/core --filter @klozon/astro pack`.
 Install the resulting tarballs in a temporary project and verify imports,
 TypeScript declarations, and an Astro production build.
 
@@ -17,7 +17,7 @@ package versions and the isolated tarball build, authenticate with the registry
 and run:
 
 ```sh
-pnpm --filter @klozon/sdk publish
+pnpm --filter @klozon/core publish
 pnpm --filter @klozon/astro publish
 ```
 

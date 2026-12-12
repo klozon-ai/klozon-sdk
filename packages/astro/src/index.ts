@@ -1,4 +1,4 @@
-import { createKlozonClient, type KlozonClientConfig } from "@klozon/sdk";
+import { createKlozonClient, type KlozonClientConfig } from "@klozon/core";
 
 export interface KlozonAstroIntegrationOptions {
   baseUrl?: string;
@@ -41,7 +41,7 @@ export function klozon(options: KlozonAstroIntegrationOptions = {}): AstroIntegr
 }
 
 /**
- * Thin wrapper delegating directly to @klozon/sdk createKlozonClient.
+ * Thin wrapper delegating directly to @klozon/core createKlozonClient.
  */
 export function createAstroKlozonClient(config: KlozonClientConfig) {
   return createKlozonClient(config);
