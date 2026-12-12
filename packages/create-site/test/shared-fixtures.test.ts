@@ -13,7 +13,7 @@ import { sha256Integrity } from "../src/integrity.ts";
 test("official package and shared malicious fixtures match the Go validator", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "klozon-node-shared-fixtures-"));
   context.after(() => execFileSync("rm", ["-rf", directory]));
-  const generator = resolve(fileURLToPath(new URL("../../../../starters/registry/fixtures.mjs", import.meta.url)));
+  const generator = resolve(fileURLToPath(new URL("../../../../klozon/starters/registry/fixtures.mjs", import.meta.url)));
   execFileSync(process.execPath, ["--input-type=module", "--eval", `const f=await import(${JSON.stringify(pathToFileURL(generator).href)}); const p=f.packCorporateStandard(process.argv[1]); f.generateRegistryFixtures(process.argv[1],p.path);`, "--", directory]);
   const manifest = JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8")) as { validIntegrity: string; cases: Array<{ id: string; artifact: string; integrity: string | null; expectedError: string | null }> };
   for (const fixture of manifest.cases) {
