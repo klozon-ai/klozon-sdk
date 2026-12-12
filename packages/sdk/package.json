@@ -22,7 +22,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/klozon-ai/sdk.git",
-    "directory": "packages/sdk/package.json"
+    "directory": "packages/sdk"
   },
   "engines": {
     "node": ">=20.0.0"
