@@ -1,15 +1,34 @@
 {
   "name": "@klozon/next",
   "version": "0.1.0",
+  "description": "Next.js App Router client, cache tags, and metadata helpers for Klozon",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klozon-ai/sdk.git",
+    "directory": "packages/next"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@klozon/sdk": "workspace:*"
