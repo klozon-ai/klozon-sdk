@@ -17,16 +17,13 @@ jobs:
       run:
         working-directory: sdk
     steps:
-      # create-site's shared-fixtures test imports the engine's fixture
-      # generator from the sibling checkout (../../../../klozon).
       - uses: actions/checkout@v4
         with:
           path: sdk
 
-      - uses: actions/checkout@v4
-        with:
-          repository: klozon-ai/klozon
-          path: klozon
+      # create-site's shared-fixtures test needs the private engine repo as a
+      # sibling checkout. It skips itself when that generator is unavailable,
+      # so public CI does not depend on a private repository token.
 
       - uses: pnpm/action-setup@v4
         with:
