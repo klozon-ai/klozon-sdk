@@ -46,10 +46,3 @@ export function klozon(options: KlozonAstroIntegrationOptions = {}): AstroIntegr
 export function createAstroKlozonClient(config: KlozonClientConfig) {
   return createKlozonClient(config);
 }
-
-export interface SeoHeadProps {
-  title: string;
-  description?: string;
-  canonical?: string;
-  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
-}

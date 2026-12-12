@@ -9,7 +9,7 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 | [`@klozon/sdk`](packages/sdk/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
 | `@klozon/next` | Next.js App Router client, cache tags, and Metadata helpers |
 | `@klozon/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
-| [`@klozon/astro`](packages/astro/README.md) | Astro integration, client factory, and `SeoHead.astro` |
+| [`@klozon/astro`](packages/astro/README.md) | Astro integration and client factory |
 | `@klozon/svelte` | SvelteKit client factory and `load` event adapter |
 | `@klozon/create-site` | CLI for creating frontend sites from starters |
 
@@ -140,18 +140,21 @@ export default defineConfig({
 });
 ```
 
-Use `@klozon/astro/SeoHead.astro` to render a page title, description, canonical URL, and JSON-LD:
+Render SEO tags directly in your layout. `@klozon/sdk` provides the JSON-LD
+builders, so the head markup stays in your own project:
 
 ```astro
 ---
-import SeoHead from "@klozon/astro/SeoHead.astro";
+import { buildJsonLd } from "@klozon/sdk";
+
+const jsonLd = buildJsonLd({ kind: "WebSite", siteUrl: Astro.url.origin, data: siteConfig });
+const serialized = JSON.stringify(jsonLd);
 ---
 
-<SeoHead
-  title="Product catalog"
-  description="Browse our products"
-  canonical="https://example.com/products"
-/>
+<title>Product catalog</title>
+<meta name="description" content="Browse our products" />
+<link rel="canonical" href="https://example.com/products" />
+<script type="application/ld+json" set:html={serialized} />
 ```
 
 ### SvelteKit
