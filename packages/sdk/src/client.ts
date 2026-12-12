@@ -108,13 +108,55 @@ export type FieldSelection<
     ? readonly string[] | `@${FieldSetName<T, TMeta>}`
     : readonly (keyof ContentRecord<T, TMap> & string)[] | `@${FieldSetName<T, TMeta>}`;
 
+/** Relation names an `include` parameter may request for content type T. */
+export type IncludeName<T extends string, TMeta = ContentMetaMap> = RelationName<T, TMeta>;
+
+/**
+ * Shape of a single included relation for type T.
+ *
+ * Derived from the generated `ContentMetaMap[T].relations` entry: a relation
+ * declared `multiple: true` resolves to an array, a single-valued one resolves to
+ * the target record or `null` (the server emits `null` when the foreign key is
+ * empty or the target is unpublished). Types absent from the metadata map stay
+ * permissive, so projects that never ran `klz schema export --ts` keep compiling.
+ */
+export type RelationValue<
+  T extends string,
+  R extends string,
+  TMap = ContentMap,
+  TMeta = ContentMetaMap,
+> = T extends keyof TMeta
+  ? TMeta[T] extends { relations: infer Rels }
+    ? R extends keyof Rels
+      ? Rels[R] extends { target: infer Target extends string; multiple: true }
+        ? ContentRecord<Target, TMap>[]
+        : Rels[R] extends { target: infer Target extends string }
+          ? ContentRecord<Target, TMap> | null
+          : never
+      : never
+    : unknown
+  : unknown;
+
+/** The relation fields added to a result by an `include` selection. */
+export type IncludedRelations<
+  T extends string,
+  I extends readonly string[] | undefined,
+  TMap = ContentMap,
+  TMeta = ContentMetaMap,
+> = I extends readonly (infer K extends string)[]
+  ? { [P in K & RelationName<T, TMeta>]: RelationValue<T, P, TMap, TMeta> }
+  : {};
+
 export type ProjectedItem<
   T extends string,
   F extends FieldSelection<T, TMap> | undefined,
   TMap = ContentMap,
-> = F extends readonly (infer K extends keyof ContentRecord<T, TMap> & string)[]
+  TMeta = ContentMetaMap,
+  I extends readonly string[] | undefined = undefined,
+> = (F extends readonly (infer K extends keyof ContentRecord<T, TMap> & string)[]
   ? Pick<ContentRecord<T, TMap>, K>
-  : ContentRecord<T, TMap>;
+  : ContentRecord<T, TMap>) &
+  IncludedRelations<T, I, TMap, TMeta>;
 
 export interface RequestOptions<TFallback = never> {
   site?: string;
@@ -127,9 +169,11 @@ export interface ListOptions<
   T extends string,
   F extends FieldSelection<T, TMap> | undefined = undefined,
   TMap = ContentMap,
-> extends RequestOptions<ProjectedItem<T, F, TMap>[]> {
+  TMeta = ContentMetaMap,
+  I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
+> extends RequestOptions<ProjectedItem<T, F, TMap, TMeta, I>[]> {
   fields?: F;
-  include?: readonly string[];
+  include?: I;
   filter?: Record<string, string | number | boolean>;
   sort?: string;
   page?: number;
@@ -140,15 +184,21 @@ export interface GetOptions<
   T extends string,
   F extends FieldSelection<T, TMap> | undefined = undefined,
   TMap = ContentMap,
-> extends RequestOptions<ProjectedItem<T, F, TMap> | null> {
+  TMeta = ContentMetaMap,
+  I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
+> extends RequestOptions<ProjectedItem<T, F, TMap, TMeta, I> | null> {
   fields?: F;
-  include?: readonly string[];
+  include?: I;
 }
 
-export interface SingletonOptions<T extends string, TMap = ContentMap>
-  extends RequestOptions<ContentRecord<T, TMap> | null> {
-  fields?: FieldSelection<T, TMap>;
-  include?: readonly string[];
+export interface SingletonOptions<
+  T extends string,
+  TMap = ContentMap,
+  TMeta = ContentMetaMap,
+  I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
+> extends RequestOptions<ProjectedItem<T, undefined, TMap, TMeta, I> | null> {
+  fields?: FieldSelection<T, TMap, TMeta>;
+  include?: I;
 }
 
 export interface SearchOptions extends RequestOptions<SearchResultItem[]> {
@@ -187,10 +237,34 @@ export interface AiContextResult {
   contextText: string;
   sources: AiContextSource[];
   meta: {
-    mode: "fts";
+    /** Retrieval mode reported by the server; hybrid is used when embeddings are available. */
+    mode: "fts" | "hybrid";
     totalCandidates: number;
     truncated: boolean;
   };
+}
+
+/** Options for a named SQL view request. */
+export interface ViewOptions<TRow = Record<string, unknown>> extends RequestOptions<TRow[]> {
+  /** View parameters, encoded as query string values. */
+  params?: Record<string, string | number | boolean>;
+}
+
+/** Metadata the server reports alongside named view rows. */
+export interface ViewResultMeta {
+  view: string;
+  columns: string[];
+  rowCount: number;
+  truncated: boolean;
+}
+
+/** Response envelope of a named view call. */
+export interface ViewResponse<TRow = Record<string, unknown>> {
+  ok: boolean;
+  data: TRow[];
+  meta?: ViewResultMeta;
+  error: ApiErrorBody | null;
+  degraded?: boolean;
 }
 
 export class KlozonClientError extends Error {
@@ -207,29 +281,45 @@ export class KlozonClientError extends Error {
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
-export interface KlozonClient<TMap = ContentMap> {
+export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
   mediaUrl(key?: string | null): string;
   list<
     T extends ContentType<TMap>,
     F extends FieldSelection<T, TMap> | undefined = undefined,
+    I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
   >(
     type: T,
-    options?: ListOptions<T, F, TMap>,
-  ): Promise<ApiResponse<ProjectedItem<T, F, TMap>[]>>;
+    options?: ListOptions<T, F, TMap, TMeta, I>,
+  ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I>[]>>;
   get<
     T extends ContentType<TMap>,
     F extends FieldSelection<T, TMap> | undefined = undefined,
+    I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
   >(
     type: T,
     slug: string,
-    options?: GetOptions<T, F, TMap>,
-  ): Promise<ApiResponse<ProjectedItem<T, F, TMap> | null>>;
-  singleton<T extends ContentType<TMap>>(
+    options?: GetOptions<T, F, TMap, TMeta, I>,
+  ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I> | null>>;
+  singleton<
+    T extends ContentType<TMap>,
+    I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
+  >(
     type: T,
-    options?: SingletonOptions<T, TMap>,
-  ): Promise<ApiResponse<ContentRecord<T, TMap> | null>>;
+    options?: SingletonOptions<T, TMap, TMeta, I>,
+  ): Promise<ApiResponse<ProjectedItem<T, undefined, TMap, TMeta, I> | null>>;
   search(query: string, options?: SearchOptions): Promise<ApiResponse<SearchResultItem[]>>;
   getAiContext(options: AiContextOptions): Promise<ApiResponse<AiContextResult>>;
+  /**
+   * Runs a pre-registered named SQL view through `GET /api/v1/views/{name}`.
+   * Reuses the same request pipeline as every other read: timeout, in-flight
+   * deduplication, `headers` and `requestInitFactory` injection, `fallback`
+   * degradation and the error callback. The SDK never builds SQL itself, so the
+   * server-side view whitelist and role checks always apply.
+   */
+  view<TRow = Record<string, unknown>>(
+    name: string,
+    options?: ViewOptions<TRow>,
+  ): Promise<ViewResponse<TRow>>;
   intake(
     type: string,
     payload: Record<string, unknown>,
@@ -237,9 +327,9 @@ export interface KlozonClient<TMap = ContentMap> {
   ): Promise<ApiResponse<Record<string, unknown>>>;
 }
 
-export function createKlozonClient<TMap = ContentMap>(
+export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
   config: KlozonClientConfig,
-): KlozonClient<TMap> {
+): KlozonClient<TMap, TMeta> {
   const baseUrl = config.baseUrl.replace(/\/+$/, "");
   const defaultTimeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const fetchFn = config.fetch ?? globalThis.fetch;
@@ -399,10 +489,11 @@ export function createKlozonClient<TMap = ContentMap>(
     list<
       T extends ContentType<TMap>,
       F extends FieldSelection<T, TMap> | undefined = undefined,
+      I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
     >(
       type: T,
-      options?: ListOptions<T, F, TMap>,
-    ): Promise<ApiResponse<ProjectedItem<T, F, TMap>[]>> {
+      options?: ListOptions<T, F, TMap, TMeta, I>,
+    ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I>[]>> {
       const params: Record<string, string | undefined> = {
         site: options?.site ?? config.site,
         fields: normalizeListParam(options?.fields as readonly string[] | string | undefined),
@@ -423,11 +514,12 @@ export function createKlozonClient<TMap = ContentMap>(
     get<
       T extends ContentType<TMap>,
       F extends FieldSelection<T, TMap> | undefined = undefined,
+      I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
     >(
       type: T,
       slug: string,
-      options?: GetOptions<T, F, TMap>,
-    ): Promise<ApiResponse<ProjectedItem<T, F, TMap> | null>> {
+      options?: GetOptions<T, F, TMap, TMeta, I>,
+    ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I> | null>> {
       const url = buildUrl(`/api/v1/contents/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`, {
         site: options?.site ?? config.site,
         fields: normalizeListParam(options?.fields as readonly string[] | string | undefined),
@@ -436,10 +528,13 @@ export function createKlozonClient<TMap = ContentMap>(
       return execute(url, { method: "GET", dedupe: true }, options);
     },
 
-    singleton<T extends ContentType<TMap>>(
+    singleton<
+      T extends ContentType<TMap>,
+      I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
+    >(
       type: T,
-      options?: SingletonOptions<T, TMap>,
-    ): Promise<ApiResponse<ContentRecord<T, TMap> | null>> {
+      options?: SingletonOptions<T, TMap, TMeta, I>,
+    ): Promise<ApiResponse<ProjectedItem<T, undefined, TMap, TMeta, I> | null>> {
       const url = buildUrl(`/api/v1/singletons/${encodeURIComponent(type)}`, {
         site: options?.site ?? config.site,
         fields: normalizeListParam(options?.fields as readonly string[] | string | undefined),
@@ -478,6 +573,23 @@ export function createKlozonClient<TMap = ContentMap>(
         },
         options,
       );
+    },
+
+    async view<TRow = Record<string, unknown>>(
+      name: string,
+      options?: ViewOptions<TRow>,
+    ): Promise<ViewResponse<TRow>> {
+      const params: Record<string, string | undefined> = {
+        site: options?.site ?? config.site,
+      };
+      for (const [k, v] of Object.entries(options?.params ?? {})) {
+        params[k] = v === undefined || v === null ? undefined : String(v);
+      }
+      const url = buildUrl(`/api/v1/views/${encodeURIComponent(name)}`, params);
+      // Same pipeline as list/get: timeout, dedupe, headers, requestInitFactory and
+      // per-caller fallback degradation. Never a raw fetch.
+      const res = await execute<TRow[]>(url, { method: "GET", dedupe: true }, options);
+      return res as ViewResponse<TRow>;
     },
 
     intake(

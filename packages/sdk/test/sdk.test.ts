@@ -333,3 +333,124 @@ test("SEO/GEO builders produce valid JSON-LD, XML Sitemap, and llms.txt", () => 
   assert.ok(llms.includes("## Products"));
   assert.ok(llms.includes("- [CNC 500](https://acme.example.com/products/cnc-500): Precision machine"));
 });
+
+test("getAiContext preserves the retrieval mode reported by the server", async () => {
+  for (const mode of ["hybrid", "fts"] as const) {
+    const client = createKlozonClient({
+      baseUrl: "http://localhost:8080",
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              query: "pricing",
+              contextText: "",
+              sources: [],
+              meta: { mode, totalCandidates: 0, truncated: false },
+            },
+            error: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    });
+
+    const res = await client.getAiContext({ query: "pricing" });
+    // The SDK must pass the server value through instead of rewriting it.
+    assert.equal(res.data.meta.mode, mode);
+  }
+});
+
+test("view: encodes params and exposes view metadata", async () => {
+  const seen: string[] = [];
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: async (input) => {
+      seen.push(typeof input === "string" ? input : input.toString());
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          data: [{ slug: "pro-item", price: 399 }],
+          meta: {
+            view: "top_products",
+            columns: ["slug", "price"],
+            rowCount: 1,
+            truncated: false,
+          },
+          error: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+  });
+
+  const res = await klz.view<{ slug: string; price: number }>("top_products", {
+    params: { minPrice: 100 },
+  });
+
+  assert.equal(seen[0], "http://localhost:8080/api/v1/views/top_products?minPrice=100&site=acme-cn");
+  assert.equal(res.data[0].slug, "pro-item");
+  assert.equal(res.meta?.view, "top_products");
+  assert.deepEqual(res.meta?.columns, ["slug", "price"]);
+  assert.equal(res.meta?.rowCount, 1);
+  assert.equal(res.meta?.truncated, false);
+});
+
+test("view: reuses the unified request pipeline", async () => {
+  let fetchCount = 0;
+  const seenHeaders: string[] = [];
+  const seenMethods: string[] = [];
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: async (_input, init) => {
+      fetchCount += 1;
+      seenHeaders.push((init?.headers as Record<string, string>)["Authorization"]);
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(
+        JSON.stringify({ ok: true, data: [{ total: 1 }], meta: { view: "finance_summary" }, error: null }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    requestInitFactory: (ctx) => {
+      seenMethods.push(ctx.method);
+      return { credentials: "include" as const };
+    },
+  });
+
+  // Restricted views authenticate through request headers, which must be sent as-is.
+  const [a, b] = await Promise.all([
+    klz.view("finance_summary", { headers: { Authorization: "Bearer tok" } }),
+    klz.view("finance_summary", { headers: { Authorization: "Bearer tok" } }),
+  ]);
+
+  assert.equal(fetchCount, 1, "identical concurrent view requests must be deduplicated");
+  assert.deepEqual(seenHeaders, ["Bearer tok"]);
+  assert.deepEqual(seenMethods, ["GET"]);
+  assert.equal(a.data.length, 1);
+  assert.equal(b.data.length, 1);
+});
+
+test("view: timeout degrades to the caller's fallback", async () => {
+  let reported: unknown = null;
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    fetch: (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(init.signal?.reason ?? new Error("aborted"));
+        });
+      }),
+    onError: (err) => {
+      reported = err;
+    },
+  });
+
+  const res = await klz.view("top_products", { timeoutMs: 25, fallback: [] });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.degraded, true);
+  assert.deepEqual(res.data, []);
+  assert.ok(reported !== null);
+});
