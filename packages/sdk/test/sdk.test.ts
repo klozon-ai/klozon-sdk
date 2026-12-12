@@ -140,6 +140,134 @@ test("getAiContext propagates capability errors", async () => {
   await assert.rejects(client.getAiContext({ query: "pricing" }), (err: any) => err.code === "FEATURE_DISABLED" && err.status === 403);
 });
 
+test("createKlozonClient: does not share responses across different request headers", async () => {
+  const seenAuth: string[] = [];
+  const mockFetch: typeof fetch = async (_input, init) => {
+    const auth = (init?.headers as Record<string, string>)["Authorization"];
+    seenAuth.push(auth);
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(
+      JSON.stringify({ ok: true, data: [{ title: `secret-for-${auth}` }], error: null }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: mockFetch,
+  });
+
+  const [alice, bob] = await Promise.all([
+    klz.list("product", { headers: { Authorization: "Bearer alice" } }),
+    klz.list("product", { headers: { Authorization: "Bearer bob" } }),
+  ]);
+
+  // Sharing one response across principals would leak data, so the dedup key
+  // must include the effective headers.
+  assert.equal(seenAuth.length, 2);
+  assert.equal((alice.data[0] as { title: string }).title, "secret-for-Bearer alice");
+  assert.equal((bob.data[0] as { title: string }).title, "secret-for-Bearer bob");
+});
+
+test("createKlozonClient: a shared in-flight request does not swallow another caller's fallback", async () => {
+  const failingFetch: typeof fetch = async () => {
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(
+      JSON.stringify({ ok: false, data: null, error: { code: "BOOM", message: "boom" } }),
+      { status: 500, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: failingFetch,
+  });
+
+  const [strict, degraded] = await Promise.allSettled([
+    klz.list("product"),
+    klz.list("product", { fallback: [] as unknown[] }),
+  ]);
+
+  // The caller without a fallback must still reject, and the caller with one
+  // must still degrade: fallback handling is per-caller, not per-promise.
+  assert.equal(strict.status, "rejected");
+  assert.equal(degraded.status, "fulfilled");
+  if (degraded.status === "fulfilled") {
+    assert.equal(degraded.value.ok, false);
+    assert.equal(degraded.value.degraded, true);
+    assert.deepEqual(degraded.value.data, []);
+  }
+});
+
+test("createKlozonClient: does not share a request across different timeouts", async () => {
+  let fetchCount = 0;
+  const mockFetch: typeof fetch = async () => {
+    fetchCount += 1;
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(JSON.stringify({ ok: true, data: [], error: null }), { status: 200 });
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: mockFetch,
+  });
+
+  await Promise.all([
+    klz.list("product", { timeoutMs: 1000 }),
+    klz.list("product", { timeoutMs: 2000 }),
+  ]);
+
+  assert.equal(fetchCount, 2);
+});
+
+test("createKlozonClient: never deduplicates POST submissions", async () => {
+  let postCount = 0;
+  const mockFetch: typeof fetch = async (_input, init) => {
+    if (init?.method === "POST") postCount += 1;
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(JSON.stringify({ ok: true, data: { id: "rec" }, error: null }), { status: 201 });
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: mockFetch,
+  });
+
+  const payload = { name: "Alice", email: "alice@example.com" };
+  await Promise.all([klz.intake("lead", payload), klz.intake("lead", payload)]);
+
+  // Two identical intake submissions are two distinct records.
+  assert.equal(postCount, 2);
+});
+
+test("createKlozonClient: intake honours requestInitFactory and fallback", async () => {
+  const seenMethods: string[] = [];
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: async () =>
+      new Response(
+        JSON.stringify({ ok: false, data: null, error: { code: "VALIDATION_ERROR", message: "bad" } }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    requestInitFactory: (ctx) => {
+      seenMethods.push(ctx.method);
+      return { credentials: "include" as const };
+    },
+  });
+
+  const res = await klz.intake("lead", { name: "Alice" }, { fallback: { degraded: true } });
+
+  assert.deepEqual(seenMethods, ["POST"]);
+  assert.equal(res.ok, false);
+  assert.equal(res.degraded, true);
+  assert.deepEqual(res.data, { degraded: true });
+});
+
 test("resolveMediaUrl handles relative, absolute, and empty keys", () => {
   assert.equal(resolveMediaUrl(""), "");
   assert.equal(resolveMediaUrl(null), "");
