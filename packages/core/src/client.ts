@@ -16,6 +16,55 @@ export interface ContentMap {}
  */
 export interface ContentMetaMap {}
 
+/**
+ * Open interface meant to be augmented by `klz routes export --ts --module
+ * @klozon/core`. Each entry describes one declarative business route: its
+ * `method`, query `params`, JSON `body` and `result` type.
+ *
+ * It stays empty until a project generates its types, which is why every helper
+ * below falls back to a permissive type instead of `never`.
+ */
+export interface RouteMap {}
+
+/** Route ids known to the project; `string` while no augmentation is present. */
+export type RouteId<TMap = RouteMap> = keyof TMap extends never
+  ? string
+  : keyof TMap & string;
+
+/** HTTP methods a declarative route may declare. */
+export type RouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/**
+ * Method declared by route TId. Falls back to the full union while no
+ * augmentation is present, so unaugmented projects keep accepting any method.
+ */
+export type RouteMethodOf<TId extends string, TMap = RouteMap> = TId extends keyof TMap
+  ? TMap[TId] extends { method: infer TDeclared extends RouteMethod }
+    ? TDeclared
+    : RouteMethod
+  : RouteMethod;
+
+/** Query parameters accepted by route TId. */
+export type RouteParams<TId extends string, TMap = RouteMap> = TId extends keyof TMap
+  ? TMap[TId] extends { params: infer P }
+    ? P
+    : Record<string, string | number | boolean>
+  : Record<string, string | number | boolean>;
+
+/** JSON body accepted by route TId. */
+export type RouteBody<TId extends string, TMap = RouteMap> = TId extends keyof TMap
+  ? TMap[TId] extends { body: infer B }
+    ? B
+    : Record<string, unknown>
+  : Record<string, unknown>;
+
+/** Result type route TId resolves to. */
+export type RouteResult<TId extends string, TMap = RouteMap> = TId extends keyof TMap
+  ? TMap[TId] extends { result: infer R }
+    ? R
+    : unknown
+  : unknown;
+
 export type ContentType<TMap = ContentMap> = keyof TMap extends never
   ? string
   : keyof TMap & string;
@@ -84,7 +133,7 @@ export interface ApiResponse<T> {
 
 export interface RequestInitContext {
   url: string;
-  method: "GET" | "POST";
+  method: RouteMethod;
 }
 
 export interface KlozonClientConfig {
@@ -267,6 +316,89 @@ export interface ViewResponse<TRow = Record<string, unknown>> {
   degraded?: boolean;
 }
 
+/** Options for a declarative business route call. */
+export interface RouteOptions<
+  TBody = Record<string, unknown>,
+  TResult = unknown,
+  TParams = Record<string, string | number | boolean>,
+  TMethod extends RouteMethod = RouteMethod,
+> extends RequestOptions<TResult> {
+  /** Route method; defaults to GET. */
+  method?: TMethod;
+  /** Query parameters, encoded as query string values. */
+  params?: TParams;
+  /** JSON request body. */
+  body?: TBody;
+}
+
+/**
+ * Options accepted by route TId once `RouteMap` is augmented: `method` is
+ * narrowed to the declared method, and a non-GET route must state it, because
+ * the runtime default is GET and the server answers `ROUTE_NOT_FOUND` otherwise.
+ */
+export type RouteCallOptions<
+  TId extends string,
+  TBody,
+  TResult,
+  TMap = RouteMap,
+> = TId extends keyof TMap
+  ? RouteMethodOf<TId, TMap> extends "GET"
+    ? RouteOptions<TBody, TResult, RouteParams<TId, TMap>, "GET">
+    : RouteOptions<TBody, TResult, RouteParams<TId, TMap>, RouteMethodOf<TId, TMap>> & {
+        method: RouteMethodOf<TId, TMap>;
+      }
+  : RouteOptions<TBody, TResult, RouteParams<TId, TMap>>;
+
+/** Argument tuple of `route()`; options become required for a declared write route. */
+export type RouteCallArgs<
+  TId extends string,
+  TBody,
+  TResult,
+  TMap = RouteMap,
+> = TId extends keyof TMap
+  ? RouteMethodOf<TId, TMap> extends "GET"
+    ? [options?: RouteCallOptions<TId, TBody, TResult, TMap>]
+    : [options: RouteCallOptions<TId, TBody, TResult, TMap>]
+  : [options?: RouteCallOptions<TId, TBody, TResult, TMap>];
+
+/** Metadata a declarative route reports for its `list` and `single` shapes. */
+export interface RouteMeta {
+  rowCount?: number;
+  truncated?: boolean;
+  [key: string]: unknown;
+}
+
+/** Response envelope of a declarative route call. */
+export type RouteResponse<T> = Omit<ApiResponse<T>, "meta"> & { meta?: RouteMeta };
+
+/** Stable error codes returned by `/api/v1/ext/{id}`. */
+export type RouteErrorCode =
+  | "ROUTE_NOT_FOUND"
+  | "INVALID_ROUTE"
+  | "INVALID_QUERY"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "FEATURE_DISABLED"
+  | "ENGINE_TOO_OLD"
+  | "ROUTE_TIMEOUT";
+
+/** Every stable route error code, in contract order. */
+export const ROUTE_ERROR_CODES: readonly RouteErrorCode[] = [
+  "ROUTE_NOT_FOUND",
+  "INVALID_ROUTE",
+  "INVALID_QUERY",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "FEATURE_DISABLED",
+  "ENGINE_TOO_OLD",
+  "ROUTE_TIMEOUT",
+];
+
+/** Reports whether value is one of the stable route error codes. */
+export function isRouteErrorCode(value: unknown): value is RouteErrorCode {
+  return typeof value === "string" && (ROUTE_ERROR_CODES as readonly string[]).includes(value);
+}
+
 export class KlozonClientError extends Error {
   readonly code: string;
   readonly status?: number;
@@ -277,6 +409,18 @@ export class KlozonClientError extends Error {
     this.code = code;
     this.status = status;
   }
+}
+
+/**
+ * Reports whether a thrown value is a declarative-route failure, optionally
+ * narrowed to one stable code. Transport failures and timeouts keep their own
+ * codes (`TIMEOUT`, `HTTP_ERROR`, …) and are therefore not route errors.
+ */
+export function isRouteError(error: unknown, code?: RouteErrorCode): boolean {
+  if (!(error instanceof KlozonClientError) || !isRouteErrorCode(error.code)) {
+    return false;
+  }
+  return code === undefined || error.code === code;
 }
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -320,6 +464,27 @@ export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
     name: string,
     options?: ViewOptions<TRow>,
   ): Promise<ViewResponse<TRow>>;
+  /**
+   * Calls a declarative business route through `POST|GET|PUT|PATCH|DELETE
+   * /api/v1/ext/{id}`. Reuses the same request pipeline as every other method:
+   * timeout, `headers` and `requestInitFactory` injection, `fallback`
+   * degradation and the error callback. Write methods are never deduplicated and
+   * never cached, so two identical submissions both reach the server. The SDK
+   * never builds SQL: the server-side route whitelist, RBAC and audit always
+   * apply.
+   *
+   * With an augmented `RouteMap`, `method` is narrowed to the declared method
+   * and a non-GET route must pass it explicitly; without augmentation the call
+   * stays permissive and defaults to GET.
+   */
+  route<
+    TId extends RouteId,
+    TBody extends RouteBody<TId> = RouteBody<TId>,
+    TResult = RouteResult<TId>,
+  >(
+    id: TId,
+    ...args: RouteCallArgs<TId, TBody, TResult>
+  ): Promise<RouteResponse<TResult>>;
   intake(
     type: string,
     payload: Record<string, unknown>,
@@ -369,7 +534,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
   }
 
   interface ExecuteInit {
-    method: "GET" | "POST";
+    method: RouteMethod;
     body?: string;
     /**
      * Whether concurrent identical requests may share one network call.
@@ -611,6 +776,40 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
         },
         options,
       );
+    },
+
+    route<
+      TId extends RouteId,
+      TBody extends RouteBody<TId> = RouteBody<TId>,
+      TResult = RouteResult<TId>,
+    >(
+      id: TId,
+      ...args: RouteCallArgs<TId, TBody, TResult>
+    ): Promise<RouteResponse<TResult>> {
+      // The argument shape is a conditional type; at runtime there is at most
+      // one options object, and an omitted one still means GET.
+      const options = args[0] as RouteOptions<TBody, TResult, RouteParams<TId>> | undefined;
+      const method = options?.method ?? "GET";
+      const params: Record<string, string | undefined> = {
+        site: options?.site ?? config.site,
+      };
+      for (const [k, v] of Object.entries(options?.params ?? {})) {
+        params[k] = v === undefined || v === null ? undefined : String(v);
+      }
+      const url = buildUrl(`/api/v1/ext/${encodeURIComponent(id)}`, params);
+      const isWrite = method !== "GET";
+      // `RouteMeta` narrows the generic envelope meta to the fields a route
+      // actually reports; the wire shape is unchanged.
+      return execute<TResult>(
+        url,
+        {
+          method,
+          // Reads may share one in-flight call; a write must never be dropped.
+          dedupe: !isWrite,
+          ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+        },
+        options,
+      ) as Promise<RouteResponse<TResult>>;
     },
   };
 }

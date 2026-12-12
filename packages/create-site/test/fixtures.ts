@@ -61,7 +61,7 @@ export function starterFiles(overrides: {
     version: "1.2.3",
     frameworks: { astro: { version: "1.0.0", directory: "astro", engine: ">=0.1.0 <1.0.0", sdk: "0.1.0" } },
     manifest: "template.manifest.json",
-    capabilities: ["leadForm"],
+    capabilities: { leadForm: true },
     ...overrides.template,
   };
   const packageJson = overrides.packageJson ?? {
@@ -103,7 +103,7 @@ export async function startRegistry(files = starterFiles(), name = "fixture-star
   const manifest: FeaturedManifest = {
     schemaVersion: 1,
     default: "featured",
-    starters: [{ id: "featured", version: "1.2.3", source: name, integrity, engine: ">=0.1.0 <1.0.0", sdk: "0.1.0" }],
+    starters: [{ id: "featured", version: "1.2.3", source: name, integrity, frameworks: ["astro"], engine: ">=0.1.0 <1.0.0", sdk: "0.1.0" }],
   };
   const server = createServer((request, response) => {
     const path = request.url ?? "/";

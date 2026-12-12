@@ -6,6 +6,9 @@ import {
   buildProductJsonLd,
   buildSitemapXml,
   createKlozonClient,
+  isRouteError,
+  isRouteErrorCode,
+  KlozonClientError,
   resolveMediaUrl,
 } from "../dist/index.js";
 
@@ -453,4 +456,142 @@ test("view: timeout degrades to the caller's fallback", async () => {
   assert.equal(res.degraded, true);
   assert.deepEqual(res.data, []);
   assert.ok(reported !== null);
+});
+
+test("route: writes are never deduplicated and hit /api/v1/ext/{id}", async () => {
+  const seen: { method: string; url: string; body: unknown; auth?: string }[] = [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    seen.push({
+      method: init?.method ?? "GET",
+      url: typeof input === "string" ? input : input.toString(),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      auth: (init?.headers as Record<string, string>)?.["Authorization"],
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    return new Response(
+      JSON.stringify({ ok: true, data: { id: "refund-1" }, error: null }),
+      { status: 201, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: mockFetch,
+  });
+
+  const body = { orderNo: "A-1", amount: 10 };
+  const [a, b] = await Promise.all([
+    klz.route("createRefund", { method: "POST", body, headers: { Authorization: "Bearer bot" } }),
+    klz.route("createRefund", { method: "POST", body, headers: { Authorization: "Bearer bot" } }),
+  ]);
+
+  // Two identical writes are two business operations: both must reach the server.
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].method, "POST");
+  assert.equal(seen[0].url, "http://localhost:8080/api/v1/ext/createRefund?site=acme-cn");
+  assert.deepEqual(seen[0].body, body);
+  assert.equal(seen[0].auth, "Bearer bot");
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
+});
+
+test("route: reads reuse the shared pipeline and are deduplicated", async () => {
+  let fetchCount = 0;
+  let factoryCalls = 0;
+  const mockFetch: typeof fetch = async (input, init) => {
+    fetchCount += 1;
+    assert.equal(init?.method, "GET");
+    const url = typeof input === "string" ? input : input.toString();
+    assert.ok(url.startsWith("http://localhost:8080/api/v1/ext/refundSummary"));
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(
+      JSON.stringify({ ok: true, data: { total: 2 }, error: null }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    site: "acme-cn",
+    fetch: mockFetch,
+    requestInitFactory: () => {
+      factoryCalls += 1;
+      return { cache: "no-store" };
+    },
+  });
+
+  const [a, b] = await Promise.all([
+    klz.route("refundSummary", { params: { status: "open" } }),
+    klz.route("refundSummary", { params: { status: "open" } }),
+  ]);
+
+  assert.equal(fetchCount, 1);
+  assert.equal(factoryCalls, 1);
+  assert.equal((a.data as { total: number }).total, 2);
+  assert.equal((b.data as { total: number }).total, 2);
+});
+
+test("route: timeout degrades through the local fallback", async () => {
+  let reportedError: unknown = null;
+  const slowFetch: typeof fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(init.signal?.reason ?? new Error("aborted"));
+      });
+    });
+
+  const klz = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    fetch: slowFetch,
+    onError: (err) => {
+      reportedError = err;
+    },
+  });
+
+  const res = await klz.route("refundSummary", { method: "GET", timeoutMs: 50, fallback: [] });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.degraded, true);
+  assert.deepEqual(res.data, []);
+  assert.ok(reportedError !== null);
+});
+
+test("route: stable error codes and route metadata are surfaced", async () => {
+  const deniedFetch: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({ ok: false, data: null, error: { code: "FEATURE_DISABLED", message: "commerce is disabled" } }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+  const denied = createKlozonClient({ baseUrl: "http://localhost:8080", fetch: deniedFetch });
+
+  await assert.rejects(
+    denied.route("createRefund", { method: "POST", body: { orderNo: "A-1", amount: 10 } }),
+    (error: unknown) => {
+      assert.ok(error instanceof KlozonClientError);
+      assert.ok(isRouteErrorCode(error.code));
+      assert.equal(isRouteError(error), true);
+      assert.equal(isRouteError(error, "FEATURE_DISABLED"), true);
+      assert.equal(isRouteError(error, "FORBIDDEN"), false);
+      return true;
+    },
+  );
+
+  // Transport-level failures are not route errors.
+  assert.equal(isRouteError(new KlozonClientError("timed out", "TIMEOUT")), false);
+  assert.equal(isRouteError(new Error("boom")), false);
+  assert.equal(isRouteErrorCode("SOMETHING_ELSE"), false);
+
+  const listFetch: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({ ok: true, data: [{ id: 1 }], meta: { rowCount: 1, truncated: true }, error: null }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+
+  const reader = createKlozonClient({ baseUrl: "http://localhost:8080", fetch: listFetch });
+  const res = await reader.route("refundSummary");
+
+  assert.equal(res.meta?.rowCount, 1);
+  assert.equal(res.meta?.truncated, true);
 });

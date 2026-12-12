@@ -31,7 +31,7 @@
     "access": "public"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.typecheck.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.typecheck.json && tsc --noEmit -p tsconfig.routes.typecheck.json",
     "build": "tsup src/index.ts --format esm --dts --clean",
     "test": "node --test test/*.test.ts test/*.test.mjs",
     "test:package": "node --test test/package.test.mjs"

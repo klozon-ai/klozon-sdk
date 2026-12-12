@@ -3,7 +3,13 @@
  * fails if a positive assertion stops holding or a `@ts-expect-error` stops
  * being an error.
  */
-import { createKlozonClient } from "../src/index.js";
+import {
+  createKlozonClient,
+  isRouteError,
+  isRouteErrorCode,
+  KlozonClientError,
+  type RouteErrorCode,
+} from "../src/index.js";
 
 declare module "../src/client.js" {
   interface ContentMap {
@@ -11,6 +17,21 @@ declare module "../src/client.js" {
     category: { id: string; slug: string; title: string };
     tag: { id: string; label: string };
     lead: { id: string; name: string };
+  }
+
+  interface RouteMap {
+    createRefund: {
+      method: "POST";
+      params: { site?: string };
+      body: { orderNo: string; amount: number; reason?: string };
+      result: Record<string, unknown> | null;
+    };
+    refundSummary: {
+      method: "GET";
+      params: { site?: string };
+      body: Record<string, never>;
+      result: Record<string, unknown> | null;
+    };
   }
 
   interface ContentMetaMap {
@@ -96,4 +117,62 @@ export async function viewIsTyped() {
   const price: number = res.data[0].price;
   const rowCount: number | undefined = res.meta?.rowCount;
   return { price, rowCount };
+}
+
+// A declared route id type-checks its body and result.
+export async function routeIsTyped() {
+  const res = await client.route("createRefund", {
+    method: "POST",
+    body: { orderNo: "A-1", amount: 10 },
+  });
+  const data: Record<string, unknown> | null = res.data;
+  return data;
+}
+
+// A missing required body field fails at compile time.
+export async function routeBodyIsChecked() {
+  // @ts-expect-error orderNo is required by createRefund
+  await client.route("createRefund", { method: "POST", body: { amount: 10 } });
+}
+
+// An id absent from RouteMap is rejected at compile time.
+export async function unknownRouteIsRejected() {
+  // @ts-expect-error notDeclared is not in RouteMap
+  await client.route("notDeclared");
+}
+
+// The declared method narrows `method`, and a declared write route must state it.
+export async function routeMethodIsNarrowed() {
+  // @ts-expect-error createRefund declares POST
+  await client.route("createRefund", { method: "GET", body: { orderNo: "A-1", amount: 10 } });
+
+  // @ts-expect-error a declared write route must pass its method
+  await client.route("createRefund", { body: { orderNo: "A-1", amount: 10 } });
+
+  // A declared GET route may omit the method entirely.
+  await client.route("refundSummary");
+  await client.route("refundSummary", { params: { site: "acme" } });
+
+  // @ts-expect-error refundSummary declares GET
+  await client.route("refundSummary", { method: "POST" });
+}
+
+// Route metadata carries the row count and truncation flag the server reports.
+export async function routeMetaIsTyped() {
+  const res = await client.route("refundSummary");
+  const rowCount: number | undefined = res.meta?.rowCount;
+  const truncated: boolean | undefined = res.meta?.truncated;
+  return { rowCount, truncated };
+}
+
+// Stable route error codes are a closed union with runtime guards.
+export async function routeErrorCodesAreTyped() {
+  const code: RouteErrorCode = "ROUTE_TIMEOUT";
+  const known: boolean = isRouteErrorCode("FEATURE_DISABLED");
+  const isRoute: boolean = isRouteError(new KlozonClientError("denied", "FORBIDDEN"), "FORBIDDEN");
+
+  // @ts-expect-error not a stable route error code
+  const unknown: RouteErrorCode = "SOMETHING_ELSE";
+
+  return { code, known, isRoute, unknown };
 }

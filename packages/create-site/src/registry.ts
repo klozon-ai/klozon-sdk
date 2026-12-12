@@ -1,15 +1,21 @@
-import { intersects, maxSatisfying, valid as validVersion, validRange } from "semver";
+import { maxSatisfying, valid as validVersion, validRange } from "semver";
 import { parse as parseYaml } from "yaml";
 import { parseTarGz } from "./archive.ts";
 import { readCachedArtifact, defaultCacheDirectory, storeArtifact, type CachedArtifact } from "./cache.ts";
+import { compatible, validIdentifier } from "./compat.ts";
 import { StarterError } from "./errors.ts";
+import { ENGINE_VERSION, SDK_VERSION } from "./manifest.ts";
 import { assertRemoteUrl, fetchBuffer } from "./http.ts";
 
 export const DEFAULT_STARTERS_URL = "https://raw.githubusercontent.com/klozon-ai/klozon-releases/main/starters.json";
 export const DEFAULT_NPM_REGISTRY = "https://registry.npmjs.org";
-export const MAX_STARTERS_BYTES = 256 * 1024;
+// Must match the engine's `starter.maxCatalogBytes` default (65536) and the
+// starter repository's `REGISTRY_MAX_BYTES`, so `npm create` never accepts a
+// catalog that `klz init` would reject.
+export const MAX_STARTERS_BYTES = 64 * 1024;
 export const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
-export const MAX_FEATURED_STARTERS = 24;
+// Must match the engine's "1-32 starters" catalog rule and `REGISTRY_MAX_STARTERS`.
+export const MAX_FEATURED_STARTERS = 32;
 
 export interface Compatibility {
   engine: string;
@@ -24,7 +30,8 @@ export interface FeaturedStarter extends Compatibility {
   framework?: string;
   frameworks?: string[];
   styles?: string[];
-  capabilities?: string[] | Record<string, boolean>;
+  /** Capability requirements; `true` means the site must have it enabled. */
+  capabilities?: Record<string, boolean>;
 }
 
 export interface FeaturedManifest {
@@ -72,14 +79,24 @@ export function validateRegistry(value: string | undefined): string {
 }
 
 function validateFeaturedEntry(value: unknown): FeaturedStarter {
-  if (!isRecord(value) || typeof value.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(value.id) || typeof value.version !== "string" || !validVersion(value.version) || typeof value.source !== "string" || typeof value.integrity !== "string" || typeof value.engine !== "string" || typeof value.sdk !== "string") {
+  if (!isRecord(value) || typeof value.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(value.id) || typeof value.version !== "string" || !validVersion(value.version) || typeof value.source !== "string" || !value.source || typeof value.integrity !== "string" || !value.integrity || typeof value.engine !== "string" || !value.engine || typeof value.sdk !== "string" || !value.sdk) {
     throw new StarterError("INVALID_MANIFEST", "Featured starter has incomplete or invalid metadata");
   }
-  if (value.frameworks !== undefined && (!Array.isArray(value.frameworks) || value.frameworks.some((framework) => typeof framework !== "string"))) {
-    throw new StarterError("INVALID_MANIFEST", "Featured starter frameworks must be a string array");
+  // The engine rejects a catalog entry without frameworks, so an entry that
+  // passes here must declare at least one.
+  if (!Array.isArray(value.frameworks) || value.frameworks.length === 0 || value.frameworks.some((framework) => typeof framework !== "string" || !validIdentifier(framework))) {
+    throw new StarterError("INVALID_MANIFEST", "Featured starter frameworks must be a nonempty array of valid declarative names");
   }
-  if (value.capabilities !== undefined && (!Array.isArray(value.capabilities) || value.capabilities.some((capability) => typeof capability !== "string")) && !isRecord(value.capabilities)) {
-    throw new StarterError("INVALID_MANIFEST", "Featured starter capabilities must be a string array");
+  if (value.capabilities !== undefined) {
+    const capabilities = value.capabilities;
+    if (!isRecord(capabilities) || Object.values(capabilities).some((required) => typeof required !== "boolean")) {
+      throw new StarterError("INVALID_MANIFEST", "Featured starter capabilities must be a name-to-boolean mapping");
+    }
+    for (const name of Object.keys(capabilities)) {
+      if (!validIdentifier(name)) {
+        throw new StarterError("INVALID_MANIFEST", `Featured starter declares invalid capability ${JSON.stringify(name)}`);
+      }
+    }
   }
   return value as unknown as FeaturedStarter;
 }
@@ -233,7 +250,9 @@ async function resolveHttps(input: string, options: ResolveOptions): Promise<Res
 
 export async function resolveFeatured(starter: FeaturedStarter, options: ResolveOptions = {}): Promise<ResolvedStarter> {
   if (!validVersion(starter.version)) throw new StarterError("VERSION_MISMATCH", "Featured starter version is not exact");
-  if (!validRange(starter.engine) || !intersects("0.1.0", starter.engine) || !validRange(starter.sdk) || !intersects("0.1.0", starter.sdk)) {
+  // Same compatibility rule as the engine's `remote.Compatible`, not semver
+  // ranges: a catalog entry the engine would reject must not resolve here.
+  if (!compatible(ENGINE_VERSION, starter.engine) || !compatible(SDK_VERSION, starter.sdk)) {
     throw new StarterError("INCOMPATIBLE_STARTER", "Featured starter is incompatible with this create-site release");
   }
   if (/^https?:\/\//i.test(starter.source) && !/^https:\/\//i.test(starter.source)) {

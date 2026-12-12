@@ -10,6 +10,12 @@ import {
   type KlozonClientConfig,
   type ListOptions,
   type ProjectedItem,
+  type RouteBody,
+  type RouteId,
+  type RouteOptions,
+  type RouteParams,
+  type RouteResponse,
+  type RouteResult,
   type SingletonOptions,
 } from "@klozon/core";
 
@@ -78,6 +84,12 @@ export function createKlozonNuxtComposables<TMap = ContentMap>(
 ) {
   const runAsyncData = resolveUseAsyncData(useAsyncDataFn);
 
+  // `route()` narrows its arguments through a conditional type on the route id,
+  // which a generic call site cannot resolve, so it is invoked through this
+  // narrow signature while the composable keeps the typed public surface.
+  type RouteInvoker = <TResult>(id: string, options?: Record<string, unknown>) => Promise<RouteResponse<TResult>>;
+  const invokeRoute = client.route.bind(client) as unknown as RouteInvoker;
+
   return {
     useKlozonList<
       T extends ContentType<TMap>,
@@ -123,6 +135,33 @@ export function createKlozonNuxtComposables<TMap = ContentMap>(
         () => client.singleton(type, options),
         asyncDataOptions,
       );
+    },
+
+    /**
+     * Call a declarative business route.
+     *
+     * Only a public read is wrapped in `useAsyncData`. A write (`POST`, `PUT`,
+     * `PATCH`, `DELETE`) and any call carrying per-request `headers` bypass it
+     * entirely: key-based payload reuse and SSR deduplication would replay a
+     * business operation or share one principal's response with another.
+     */
+    useKlozonRoute<TId extends RouteId, TResult = RouteResult<TId>>(
+      id: TId,
+      options?: RouteOptions<RouteBody<TId>, TResult, RouteParams<TId>>,
+      asyncDataOptions?: Record<string, unknown>,
+    ) {
+      const routeOptions = options as Record<string, unknown> | undefined;
+      const method = (options?.method ?? "GET") as string;
+      if (method !== "GET" || options?.headers !== undefined) {
+        return invokeRoute<TResult>(id, routeOptions);
+      }
+      const key = buildKlozonAsyncKey(`route:${id}`, {
+        method,
+        params: options?.params,
+        body: options?.body,
+        site: options?.site,
+      });
+      return runAsyncData<RouteResponse<TResult>>(key, () => invokeRoute<TResult>(id, routeOptions), asyncDataOptions);
     },
   };
 }

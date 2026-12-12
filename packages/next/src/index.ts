@@ -63,6 +63,12 @@ export function deriveKlozonCacheTags(url: string, prefix = "klozon"): string[] 
   const viewMatch = pathname.match(/^\/api\/v1\/views\/([^/]+)$/);
   if (viewMatch) {
     tags.push(`${prefix}:view:${decodeURIComponent(viewMatch[1])}`);
+    return tags;
+  }
+
+  const extMatch = pathname.match(/^\/api\/v1\/ext\/([^/]+)$/);
+  if (extMatch) {
+    tags.push(`${prefix}:ext:${decodeURIComponent(extMatch[1])}`);
   }
 
   return tags;
@@ -70,6 +76,11 @@ export function deriveKlozonCacheTags(url: string, prefix = "klozon"): string[] 
 
 /**
  * Thin Next.js App Router wrapper delegating to @klozon/core with next.tags and next.revalidate injection.
+ *
+ * Cache options apply to reads only. A declarative route write (`POST`, `PUT`,
+ * `PATCH`, `DELETE` on `/api/v1/ext/{id}`) is a business operation: it is sent
+ * with `cache: "no-store"` and no `next` options, so neither tags nor
+ * `revalidate` can replay or coalesce it.
  */
 export function createNextKlozonClient(config: KlozonNextClientConfig) {
   const { revalidate, tags: baseTags, tagPrefix = "klozon", requestInitFactory, ...sdkConfig } = config;
@@ -78,6 +89,12 @@ export function createNextKlozonClient(config: KlozonNextClientConfig) {
     ...sdkConfig,
     requestInitFactory: (ctx) => {
       const userInit = requestInitFactory?.(ctx) ?? {};
+
+      if (ctx.method !== "GET") {
+        const { next: _ignoredNextOptions, ...rest } = userInit as Record<string, unknown> & { next?: unknown };
+        return { ...rest, cache: "no-store" };
+      }
+
       const derivedTags = deriveKlozonCacheTags(ctx.url, tagPrefix);
       const mergedTags = Array.from(new Set([...(baseTags ?? []), ...derivedTags]));
 

@@ -1,11 +1,23 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { intersects, validRange, valid as validVersion } from "semver";
+import { valid as validVersion } from "semver";
+import { compatible, firstNonEmpty, validIdentifier } from "./compat.ts";
 import { StarterError } from "./errors.ts";
 
 export const ENGINE_VERSION = "0.1.0";
 export const SDK_VERSION = "0.1.0";
+
+/**
+ * Legacy capability allowlist.
+ *
+ * Capability names are data: the engine validates them with
+ * `naming.ValidIdentifier` and keeps no whitelist, so this list is no longer
+ * enforced by default. It stays exported for callers that deliberately pass it
+ * as `validateStarter(..., supportedCapabilities)`.
+ *
+ * @deprecated Pass an explicit allowlist only when a caller really wants one.
+ */
 export const SUPPORTED_CAPABILITIES = ["auth", "commerce", "leadForm", "aiSupport"] as const;
 
 interface FrameworkMetadata {
@@ -21,7 +33,8 @@ export interface TemplateMetadata {
   version: string;
   frameworks: Record<string, FrameworkMetadata>;
   manifest: string;
-  capabilities?: string[] | Record<string, boolean>;
+  /** Capability requirements; `true` means the site must have it enabled. */
+  capabilities?: Record<string, boolean>;
 }
 
 export interface ValidatedStarter {
@@ -48,7 +61,18 @@ function validateFieldTypes(fields: Record<string, unknown>, prefix: string): vo
   }
 }
 
-async function validateManifest(root: string, path: string): Promise<void> {
+/**
+ * Capabilities must be a `name: boolean` mapping in both template.yaml and
+ * template.manifest.json. The engine unmarshals them into `map[string]bool`, so
+ * a YAML/JSON array is rejected there and must be rejected here too.
+ */
+function assertCapabilityMap(value: unknown, source: string): asserts value is Record<string, boolean> {
+  if (!isRecord(value) || Object.values(value).some((required) => typeof required !== "boolean")) {
+    throw new StarterError("INVALID_MANIFEST", `Starter capabilities in ${source} must be a name-to-boolean mapping`);
+  }
+}
+
+async function readManifest(path: string): Promise<Record<string, unknown>> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(await readFile(path, "utf8"));
@@ -67,19 +91,41 @@ async function validateManifest(root: string, path: string): Promise<void> {
     }
     validateFieldTypes(requirement.fields, `${type}.`);
   }
+  // Optional manifest-level declarations take precedence over the framework and
+  // template-level ones, exactly as `internal/starter/remote` resolves them.
+  if (manifest.engine !== undefined && typeof manifest.engine !== "string") {
+    throw new StarterError("INVALID_MANIFEST", "Manifest engine must be a version range string");
+  }
+  if (manifest.sdk !== undefined && typeof manifest.sdk !== "string") {
+    throw new StarterError("INVALID_MANIFEST", "Manifest sdk must be a version range string");
+  }
+  if (manifest.capabilities !== undefined) {
+    assertCapabilityMap(manifest.capabilities, "template.manifest.json");
+  }
+  return manifest;
 }
 
-function checkRange(range: string, actual: string, kind: string): void {
-  if (!validRange(range) || !intersects(actual, range)) {
-    throw new StarterError(kind === "engine" ? "INCOMPATIBLE_ENGINE" : "INCOMPATIBLE_SDK", `Starter ${kind} compatibility ${JSON.stringify(range)} does not support ${actual}`);
+function assertCompatibility(range: string, actual: string, kind: "engine" | "sdk"): void {
+  if (!compatible(actual, range)) {
+    throw new StarterError(
+      kind === "engine" ? "INCOMPATIBLE_ENGINE" : "INCOMPATIBLE_SDK",
+      `Starter ${kind} compatibility ${JSON.stringify(range)} does not support ${actual}`,
+    );
   }
 }
 
+/**
+ * Validates an extracted starter package.
+ *
+ * @param supportedCapabilities optional legacy allowlist. Omitted by default
+ * because capability names are data; when passed, unknown names are still
+ * rejected with `INCOMPATIBLE_CAPABILITY`.
+ */
 export async function validateStarter(
   root: string,
   expectedVersion: string,
   frameworkName = "astro",
-  supportedCapabilities: readonly string[] = SUPPORTED_CAPABILITIES,
+  supportedCapabilities?: readonly string[],
 ): Promise<ValidatedStarter> {
   let metadata: unknown;
   try {
@@ -96,26 +142,48 @@ export async function validateStarter(
   if (!isRecord(metadata.frameworks) || !safeRelativePath(metadata.manifest)) {
     throw new StarterError("INVALID_MANIFEST", "Starter must declare a framework and safe manifest path");
   }
+  for (const name of Object.keys(metadata.frameworks)) {
+    if (!validIdentifier(name)) {
+      throw new StarterError("INVALID_FRAMEWORK", `Starter declares invalid framework name ${JSON.stringify(name)}`);
+    }
+  }
+
+  if (!validIdentifier(frameworkName)) {
+    throw new StarterError("INVALID_FRAMEWORK", `Requested framework ${JSON.stringify(frameworkName)} is not a valid declarative name`);
+  }
   const framework = metadata.frameworks[frameworkName];
   if (!isRecord(framework) || typeof framework.version !== "string" || !validVersion(framework.version) || !safeRelativePath(framework.directory) || typeof framework.engine !== "string" || typeof framework.sdk !== "string") {
-    throw new StarterError("INVALID_MANIFEST", `Starter has no valid ${frameworkName} framework metadata`);
+    throw new StarterError("INCOMPATIBLE_FRAMEWORK", `Starter has no valid ${frameworkName} framework metadata`);
   }
-  checkRange(framework.engine, ENGINE_VERSION, "engine");
-  checkRange(framework.sdk, SDK_VERSION, "SDK");
-  if (metadata.capabilities !== undefined) {
-    const required = Array.isArray(metadata.capabilities)
-      ? metadata.capabilities
-      : isRecord(metadata.capabilities)
-        ? Object.entries(metadata.capabilities).filter(([, required]) => required === true).map(([name]) => name)
-        : null;
-    if (!required || required.some((capability) => typeof capability !== "string")) {
-      throw new StarterError("INVALID_MANIFEST", "Starter capabilities must be a string array");
-    }
-    const unsupported = required.filter((capability) => !supportedCapabilities.includes(capability));
-    if (unsupported.length) throw new StarterError("INCOMPATIBLE_CAPABILITY", `Starter requires unsupported capabilities: ${unsupported.join(", ")}`, { capabilities: unsupported });
-  }
+
   const directory = join(root, framework.directory);
   const manifestPath = metadata.manifest.startsWith(`${framework.directory}/`) ? join(root, metadata.manifest) : join(directory, metadata.manifest);
-  await validateManifest(root, manifestPath);
+  const manifest = await readManifest(manifestPath);
+
+  // Manifest-level ranges win over the framework-level ones, and an empty range
+  // is incompatible, matching the engine's `Compatible`.
+  assertCompatibility(firstNonEmpty(manifest.engine as string | undefined, framework.engine), ENGINE_VERSION, "engine");
+  assertCompatibility(firstNonEmpty(manifest.sdk as string | undefined, framework.sdk), SDK_VERSION, "sdk");
+
+  let capabilities: Record<string, boolean> = {};
+  if (isRecord(manifest.capabilities) && Object.keys(manifest.capabilities).length > 0) {
+    capabilities = manifest.capabilities as Record<string, boolean>;
+  } else if (metadata.capabilities !== undefined) {
+    assertCapabilityMap(metadata.capabilities, "template.yaml");
+    capabilities = metadata.capabilities;
+  }
+
+  for (const name of Object.keys(capabilities)) {
+    if (!validIdentifier(name)) {
+      throw new StarterError("INVALID_CAPABILITY", `Starter declares invalid capability ${JSON.stringify(name)}`);
+    }
+  }
+  if (supportedCapabilities) {
+    const unsupported = Object.keys(capabilities).filter((capability) => !supportedCapabilities.includes(capability));
+    if (unsupported.length) {
+      throw new StarterError("INCOMPATIBLE_CAPABILITY", `Starter requires unsupported capabilities: ${unsupported.join(", ")}`, { capabilities: unsupported });
+    }
+  }
+
   return { directory, metadata: metadata as unknown as TemplateMetadata, framework: framework as unknown as FrameworkMetadata, manifestPath };
 }

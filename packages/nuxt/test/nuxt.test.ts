@@ -61,3 +61,41 @@ test("buildNitroCacheOptions provides sensible defaults", () => {
   assert.equal(opts.group, "klozon");
   assert.equal(opts.getKey("list"), "klozon:nitro:list");
 });
+
+test("useKlozonRoute caches public reads and bypasses useAsyncData for writes and token reads", async () => {
+  const calls: Array<{ key: string; url: string; method: string }> = [];
+
+  const client = createNuxtKlozonClient({
+    baseUrl: "http://127.0.0.1:8080",
+    site: "acme-cn",
+    fetch: async (input, init) => {
+      calls.push({ key: "fetch", url: String(input), method: init?.method ?? "GET" });
+      return new Response(JSON.stringify({ ok: true, data: { id: "r1" }, meta: { rowCount: 1, truncated: false }, error: null }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+
+  const composables = createKlozonNuxtComposables(client, async (key, handler) => {
+    calls.push({ key, url: "useAsyncData", method: "-" });
+    return handler();
+  });
+
+  const read = await composables.useKlozonRoute("refundSummary", { params: { status: "open" } });
+  assert.equal(read.meta?.rowCount, 1);
+  assert.equal(calls[0].key, 'klozon:route:refundSummary:method=GET&params={"status":"open"}');
+  assert.equal(calls[1].key, "fetch");
+  assert.match(calls[1].url, /\/api\/v1\/ext\/refundSummary/);
+
+  const beforeWrite = calls.length;
+  await composables.useKlozonRoute("createRefund", { method: "POST", body: { orderNo: "A-1", amount: 10 } });
+  assert.equal(calls.length, beforeWrite + 1);
+  assert.equal(calls[beforeWrite].key, "fetch");
+  assert.equal(calls[beforeWrite].method, "POST");
+
+  const beforeTokenRead = calls.length;
+  await composables.useKlozonRoute("refundSummary", { headers: { Authorization: "Bearer bot" } });
+  assert.equal(calls.length, beforeTokenRead + 1);
+  assert.equal(calls[beforeTokenRead].key, "fetch");
+});

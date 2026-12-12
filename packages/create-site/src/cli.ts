@@ -15,13 +15,14 @@ interface Arguments {
   cacheDirectory?: string;
   startersUrl?: string;
   siteName?: string;
+  framework?: string;
   offline: boolean;
   list: boolean;
   help: boolean;
 }
 
 function usage(): string {
-  return `Create a frontend-only Klozon project.\n\nUsage:\n  npm create @klozon/site -- <directory> [options]\n  create-klozon-site <directory> --starter <npm-package[@range]|https-url>\n\nOptions:\n  --starter <source>     Other starter identifier (skips the featured manifest)\n  --starters-url <url>   Override the featured starters.json URL\n  --registry <url>       Override the npm registry (HTTPS required)\n  --integrity <sri>      Required for Other HTTPS tarballs; e.g. sha256-...\n  --cache-dir <path>     Starter cache (also KLZ_STARTER_CACHE)\n  --site-name <name>     Generated npm package name\n  --offline              Use only an exact cached starter; never access the network\n  --list                 Show featured starters and Other\n  -h, --help             Show this help\n\nThe generated project contains no Klozon CLI, database, token, or OpsVault setup.\nConfigure KLOZON_BASE_URL and KLOZON_SITE in .env after creation.\n`;
+  return `Create a frontend-only Klozon project.\n\nUsage:\n  npm create @klozon/site -- <directory> [options]\n  create-klozon-site <directory> --starter <npm-package[@range]|https-url>\n\nOptions:\n  --starter <source>     Other starter identifier (skips the featured manifest)\n  --starters-url <url>   Override the featured starters.json URL\n  --framework <name>     Framework declared by the starter (default: astro)\n  --registry <url>       Override the npm registry (HTTPS required)\n  --integrity <sri>      Required for Other HTTPS tarballs; e.g. sha256-...\n  --cache-dir <path>     Starter cache (also KLZ_STARTER_CACHE)\n  --site-name <name>     Generated npm package name\n  --offline              Use only an exact cached starter; never access the network\n  --list                 Show featured starters and Other\n  -h, --help             Show this help\n\nThe generated project contains no Klozon CLI, database, token, or OpsVault setup.\nConfigure KLOZON_BASE_URL and KLOZON_SITE in .env after creation.\n`;
 }
 
 function parseArguments(argv: string[]): Arguments {
@@ -33,6 +34,7 @@ function parseArguments(argv: string[]): Arguments {
     "--cache-dir": "cacheDirectory",
     "--starters-url": "startersUrl",
     "--site-name": "siteName",
+    "--framework": "framework",
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -95,6 +97,7 @@ export async function run(argv = process.argv.slice(2)): Promise<void> {
       starter: options.starter,
       startersUrl: options.startersUrl,
       siteName: options.siteName,
+      framework: options.framework,
       registry: options.registry,
       integrity: options.integrity,
       cacheDirectory: options.cacheDirectory,

@@ -17,6 +17,7 @@ export {
   type ResolveOptions,
   type ResolvedStarter,
 } from "./registry.ts";
+export { compatible, firstNonEmpty, validIdentifier } from "./compat.ts";
 export { ENGINE_VERSION, SDK_VERSION, SUPPORTED_CAPABILITIES, validateStarter } from "./manifest.ts";
 export { generateProject, type GeneratedProject, type ProjectOptions } from "./project.ts";
 

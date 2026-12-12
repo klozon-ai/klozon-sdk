@@ -80,16 +80,39 @@ if (response.ok) {
 - `singleton(type, options)`: Get singleton content, such as site configuration.
 - `search(query, options)`: Search content, optionally limiting results with `types`.
 - `getAiContext(options)`: Retrieve AI context from content.
+- `view(name, options)`: Run a named SQL view and return its rows plus `view`, `columns`, `rowCount`, and `truncated` metadata.
+- `route(id, options)`: Call a declarative business route on `/api/v1/ext/{id}`.
 - `intake(type, payload, options)`: Submit data to the intake API.
 - `mediaUrl(key)`: Resolve a media key to a full URL.
 
 Requests return `ApiResponse<T>`, which includes `ok`, `data`, and `error`. Paginated responses may also include `meta.pagination`. Network and API errors throw `KlozonClientError`; read requests can use `fallback` to provide fallback data. See [`KlozonClientConfig`](packages/core/src/client.ts) for additional options (`timeoutMs`, `headers`, a custom `fetch`, `requestInitFactory`, and `onError`).
 
+## Declarative Business Routes
+
+Business endpoints are declared in the site workspace (`routes/*.yaml` + `sql/*.sql`) and always served from `/api/v1/ext/{id}`. The SDK never builds SQL: authorization, capability gating, transactions, audit and outbox delivery stay on the server.
+
+```ts
+const refund = await klozon.route("createRefund", {
+  method: "POST",
+  body: { orderNo: "A-1", amount: 10 },
+});
+
+const summary = await klozon.route("refundSummary", { params: { status: "open" } });
+```
+
+Writes (`POST`, `PUT`, `PATCH`, `DELETE`) are never deduplicated and never cached. Generate the route types to get compile-time ids, params, body and result:
+
+```sh
+klz routes export --ts --module @klozon/core --out src/klozon.routes.d.ts
+```
+
+With that augmentation, `method` is narrowed to the declared method and a non-GET route must pass it explicitly. Stable failures (`ROUTE_NOT_FOUND`, `INVALID_ROUTE`, `INVALID_QUERY`, `UNAUTHORIZED`, `FORBIDDEN`, `FEATURE_DISABLED`, `ENGINE_TOO_OLD`, `ROUTE_TIMEOUT`) can be matched with `isRouteError`. See [`@klozon/core`](packages/core/README.md) for details.
+
 ## Framework Adapters
 
 ### Next.js
 
-`createNextKlozonClient` adds Next.js fetch cache options and derives cache tags from API paths. `buildNextMetadata` creates a metadata object compatible with the App Router.
+`createNextKlozonClient` adds Next.js fetch cache options and derives cache tags from API paths. `buildNextMetadata` creates a metadata object compatible with the App Router. Cache options apply to reads only: a declarative route write is sent with `cache: "no-store"` and no `next` options, so tags and `revalidate` can never replay it.
 
 ```ts
 import { createNextKlozonClient, buildNextMetadata } from "@klozon/next";
@@ -118,9 +141,11 @@ const client = createNuxtKlozonClient({
   baseUrl: useRuntimeConfig().public.klozonBaseUrl,
   site: useRuntimeConfig().public.klozonSite,
 });
-const { useKlozonList } = createKlozonNuxtComposables(client);
+const { useKlozonList, useKlozonRoute } = createKlozonNuxtComposables(client);
 const products = await useKlozonList("product", { page: 1, pageSize: 12 });
 ```
+
+`useKlozonRoute(id, options)` wraps a public route read in `useAsyncData`. Writes and calls carrying per-request `headers` bypass it, so a business operation is never replayed and one principal's response is never shared with another.
 
 ### Astro
 
@@ -198,6 +223,8 @@ You can also specify an npm or HTTPS starter:
 npm exec --yes --package @klozon/create-site -- \
   create-klozon-site ./my-site --starter <npm-package[@range]|https-url>
 ```
+
+Pass `--framework <name>` when the starter declares more than one framework; it defaults to `astro`. Capability and framework names are data, not an SDK whitelist: a starter may require any capability name the engine accepts, and its `engine` / `sdk` ranges are checked with the same grammar as `klz init`. See [`@klozon/create-site`](packages/create-site/README.md).
 
 HTTPS tarballs require `--integrity sha256-...`. List featured starters, use the offline cache, or view other options:
 
