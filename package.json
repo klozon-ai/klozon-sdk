@@ -4,7 +4,8 @@
   "scripts": {
     "typecheck": "pnpm --filter \"./packages/*\" typecheck",
     "build": "pnpm --filter \"./packages/*\" build",
-    "test": "pnpm --filter \"./packages/*\" test"
+    "test": "pnpm --filter \"./packages/*\" test",
+    "release": "node scripts/release-tag.mjs"
   },
   "devDependencies": {
     "tsup": "^8.4.0",
