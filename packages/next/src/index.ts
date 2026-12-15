@@ -1,4 +1,4 @@
-import { createKlozonClient, type KlozonClientConfig } from "@klozon/core";
+import { createKlozonClient, type KlozonClientConfig } from "@klozon-ai/core";
 
 export interface NextFetchCacheConfig {
   revalidate?: number | false;
@@ -75,7 +75,7 @@ export function deriveKlozonCacheTags(url: string, prefix = "klozon"): string[] 
 }
 
 /**
- * Thin Next.js App Router wrapper delegating to @klozon/core with next.tags and next.revalidate injection.
+ * Thin Next.js App Router wrapper delegating to @klozon-ai/core with next.tags and next.revalidate injection.
  *
  * Cache options apply to reads only. A declarative route write (`POST`, `PUT`,
  * `PATCH`, `DELETE` on `/api/v1/ext/{id}`) is a business operation: it is sent

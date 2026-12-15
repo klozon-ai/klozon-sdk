@@ -1,5 +1,5 @@
 {
-  "name": "@klozon/next",
+  "name": "@klozon-ai/next",
   "version": "0.1.0",
   "description": "Next.js App Router client, cache tags, and metadata helpers for Klozon",
   "license": "Apache-2.0",
@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@klozon/core": "workspace:*"
+    "@klozon-ai/core": "workspace:*"
   },
   "peerDependencies": {
     "next": ">=14.0.0"

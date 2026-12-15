@@ -2,7 +2,7 @@ import { resolveMediaUrl } from "./media.js";
 
 /**
  * Open interface meant to be augmented by consumer projects via
- * `klz schema export --ts --module @klozon/core`.
+ * `klz schema export --ts --module @klozon-ai/core`.
  */
 export interface ContentMap {}
 
@@ -18,7 +18,7 @@ export interface ContentMetaMap {}
 
 /**
  * Open interface meant to be augmented by `klz routes export --ts --module
- * @klozon/core`. Each entry describes one declarative business route: its
+ * @klozon-ai/core`. Each entry describes one declarative business route: its
  * `method`, query `params`, JSON `body` and `result` type.
  *
  * It stays empty until a project generates its types, which is why every helper

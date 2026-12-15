@@ -1,5 +1,5 @@
 {
-  "name": "@klozon/create-site",
+  "name": "@klozon-ai/create-site",
   "version": "0.1.0",
   "description": "Create a frontend-only Klozon site from a remote starter",
   "license": "Apache-2.0",

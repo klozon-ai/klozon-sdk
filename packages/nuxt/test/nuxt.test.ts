@@ -22,7 +22,7 @@ test("buildKlozonAsyncKey produces deterministic keys regardless of property ord
   assert.equal(keyA, "klozon:list:product:fields=slug,title&page=1&site=acme-cn");
 });
 
-test("createKlozonNuxtComposables delegates to useAsyncData and @klozon/core", async () => {
+test("createKlozonNuxtComposables delegates to useAsyncData and @klozon-ai/core", async () => {
   const calls: Array<{ key: string; url: string }> = [];
 
   const client = createNuxtKlozonClient({

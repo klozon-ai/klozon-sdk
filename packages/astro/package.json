@@ -1,5 +1,5 @@
 {
-  "name": "@klozon/astro",
+  "name": "@klozon-ai/astro",
   "version": "0.1.0",
   "description": "Astro integration and client factory for Klozon",
   "license": "Apache-2.0",
@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@klozon/core": "workspace:*"
+    "@klozon-ai/core": "workspace:*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

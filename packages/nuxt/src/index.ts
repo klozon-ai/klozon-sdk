@@ -17,7 +17,7 @@ import {
   type RouteResponse,
   type RouteResult,
   type SingletonOptions,
-} from "@klozon/core";
+} from "@klozon-ai/core";
 
 export type NuxtUseAsyncDataFn = <T>(
   key: string,
@@ -56,7 +56,7 @@ export function buildKlozonAsyncKey(scope: string, params?: Record<string, unkno
 }
 
 /**
- * Thin wrapper delegating directly to @klozon/core createKlozonClient.
+ * Thin wrapper delegating directly to @klozon-ai/core createKlozonClient.
  */
 export function createNuxtKlozonClient<TMap = ContentMap>(
   config: KlozonClientConfig,
@@ -76,7 +76,7 @@ function resolveUseAsyncData(custom?: NuxtUseAsyncDataFn): NuxtUseAsyncDataFn {
 }
 
 /**
- * Create Nuxt composables backed by @klozon/core and Nuxt useAsyncData.
+ * Create Nuxt composables backed by @klozon-ai/core and Nuxt useAsyncData.
  */
 export function createKlozonNuxtComposables<TMap = ContentMap>(
   client: KlozonClient<TMap>,

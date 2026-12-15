@@ -1,15 +1,15 @@
-# @klozon/nuxt
+# @klozon-ai/nuxt
 
-Nuxt composables and Nitro cache helpers backed by `@klozon/core`.
+Nuxt composables and Nitro cache helpers backed by `@klozon-ai/core`.
 
 ```sh
-pnpm add @klozon/nuxt @klozon/core nuxt
+pnpm add @klozon-ai/nuxt @klozon-ai/core nuxt
 ```
 
 ## Usage
 
 ```ts
-import { createNuxtKlozonClient, createKlozonNuxtComposables } from "@klozon/nuxt";
+import { createNuxtKlozonClient, createKlozonNuxtComposables } from "@klozon-ai/nuxt";
 
 const client = createNuxtKlozonClient({ baseUrl: process.env.KLOZON_API_URL! });
 const { useKlozonList, useKlozonGet, useKlozonSingleton, useKlozonRoute } =

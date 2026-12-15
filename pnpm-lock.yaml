@@ -17,7 +17,7 @@ importers:
 
   packages/astro:
     dependencies:
-      '@klozon/core':
+      '@klozon-ai/core':
         specifier: workspace:*
         version: link:../core
 
@@ -41,7 +41,7 @@ importers:
 
   packages/next:
     dependencies:
-      '@klozon/core':
+      '@klozon-ai/core':
         specifier: workspace:*
         version: link:../core
       next:
@@ -50,7 +50,7 @@ importers:
 
   packages/nuxt:
     dependencies:
-      '@klozon/core':
+      '@klozon-ai/core':
         specifier: workspace:*
         version: link:../core
       nuxt:
@@ -59,7 +59,7 @@ importers:
 
   packages/svelte:
     dependencies:
-      '@klozon/core':
+      '@klozon-ai/core':
         specifier: workspace:*
         version: link:../core
       '@sveltejs/kit':

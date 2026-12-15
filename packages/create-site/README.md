@@ -1,15 +1,15 @@
-# @klozon/create-site
+# @klozon-ai/create-site
 
 Create a frontend-only Klozon project from a remote starter.
 
 ```sh
-npm exec --yes --package @klozon/create-site -- create-klozon-site ./my-site
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site ./my-site
 ```
 
 You can also specify an npm or HTTPS starter:
 
 ```sh
-npm exec --yes --package @klozon/create-site -- \
+npm exec --yes --package @klozon-ai/create-site -- \
   create-klozon-site ./my-site --starter <npm-package[@range]|https-url>
 ```
 
@@ -17,8 +17,8 @@ HTTPS tarballs require `--integrity sha256-...`. List featured starters, use the
 offline cache, or view other options:
 
 ```sh
-npm exec --yes --package @klozon/create-site -- create-klozon-site --list
-npm exec --yes --package @klozon/create-site -- create-klozon-site --help
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --list
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --help
 ```
 
 Pass `--framework <name>` when the starter declares more than one framework; it

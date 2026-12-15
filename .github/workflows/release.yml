@@ -40,7 +40,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build core SDK
-        run: pnpm --filter @klozon/core build
+        run: pnpm --filter @klozon-ai/core build
 
       - name: Build packages
         run: pnpm build
@@ -59,8 +59,8 @@ jobs:
           done
 
           # Verify workspace:* is rewritten to a concrete version in packed tarballs.
-          astro_dep="$(tar -xOf release-assets/klozon-astro-*.tgz package/package.json \
-            | node -e "const pkg = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(pkg.dependencies['@klozon/core']);")"
+          astro_dep="$(tar -xOf release-assets/klozon-ai-astro-*.tgz package/package.json \
+            | node -e "const pkg = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(pkg.dependencies['@klozon-ai/core']);")"
           if [ "$astro_dep" = "workspace:*" ]; then
             echo "ERROR: workspace:* protocol leaked into packed tarball" >&2
             exit 1

@@ -6,12 +6,12 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 
 | Package | Purpose |
 | --- | --- |
-| [`@klozon/core`](packages/core/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
-| `@klozon/next` | Next.js App Router client, cache tags, and Metadata helpers |
-| `@klozon/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
-| [`@klozon/astro`](packages/astro/README.md) | Astro integration and client factory |
-| `@klozon/svelte` | SvelteKit client factory and `load` event adapter |
-| `@klozon/create-site` | CLI for creating frontend sites from starters |
+| [`@klozon-ai/core`](packages/core/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
+| `@klozon-ai/next` | Next.js App Router client, cache tags, and Metadata helpers |
+| `@klozon-ai/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
+| [`@klozon-ai/astro`](packages/astro/README.md) | Astro integration and client factory |
+| `@klozon-ai/svelte` | SvelteKit client factory and `load` event adapter |
+| `@klozon-ai/create-site` | CLI for creating frontend sites from starters |
 
 ## Requirements
 
@@ -23,19 +23,19 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 Install the core SDK:
 
 ```sh
-npm install @klozon/core
+npm install @klozon-ai/core
 ```
 
-Optionally install a framework adapter (each adapter depends on `@klozon/core`):
+Optionally install a framework adapter (each adapter depends on `@klozon-ai/core`):
 
 ```sh
-npm install @klozon/next next
+npm install @klozon-ai/next next
 # or
-npm install @klozon/nuxt nuxt
+npm install @klozon-ai/nuxt nuxt
 # or
-npm install @klozon/astro astro
+npm install @klozon-ai/astro astro
 # or
-npm install @klozon/svelte @sveltejs/kit
+npm install @klozon-ai/svelte @sveltejs/kit
 ```
 
 ## Quick Start
@@ -43,7 +43,7 @@ npm install @klozon/svelte @sveltejs/kit
 Pass the Klozon API base URL when creating a client. Use `site` to set the default site; individual requests can override it.
 
 ```ts
-import { createKlozonClient } from "@klozon/core";
+import { createKlozonClient } from "@klozon-ai/core";
 
 type ContentSchema = {
   product: {
@@ -103,10 +103,10 @@ const summary = await klozon.route("refundSummary", { params: { status: "open" }
 Writes (`POST`, `PUT`, `PATCH`, `DELETE`) are never deduplicated and never cached. Generate the route types to get compile-time ids, params, body and result:
 
 ```sh
-klz routes export --ts --module @klozon/core --out src/klozon.routes.d.ts
+klz routes export --ts --module @klozon-ai/core --out src/klozon.routes.d.ts
 ```
 
-With that augmentation, `method` is narrowed to the declared method and a non-GET route must pass it explicitly. Stable failures (`ROUTE_NOT_FOUND`, `INVALID_ROUTE`, `INVALID_QUERY`, `UNAUTHORIZED`, `FORBIDDEN`, `FEATURE_DISABLED`, `ENGINE_TOO_OLD`, `ROUTE_TIMEOUT`) can be matched with `isRouteError`. See [`@klozon/core`](packages/core/README.md) for details.
+With that augmentation, `method` is narrowed to the declared method and a non-GET route must pass it explicitly. Stable failures (`ROUTE_NOT_FOUND`, `INVALID_ROUTE`, `INVALID_QUERY`, `UNAUTHORIZED`, `FORBIDDEN`, `FEATURE_DISABLED`, `ENGINE_TOO_OLD`, `ROUTE_TIMEOUT`) can be matched with `isRouteError`. See [`@klozon-ai/core`](packages/core/README.md) for details.
 
 ## Framework Adapters
 
@@ -115,7 +115,7 @@ With that augmentation, `method` is narrowed to the declared method and a non-GE
 `createNextKlozonClient` adds Next.js fetch cache options and derives cache tags from API paths. `buildNextMetadata` creates a metadata object compatible with the App Router. Cache options apply to reads only: a declarative route write is sent with `cache: "no-store"` and no `next` options, so tags and `revalidate` can never replay it.
 
 ```ts
-import { createNextKlozonClient, buildNextMetadata } from "@klozon/next";
+import { createNextKlozonClient, buildNextMetadata } from "@klozon-ai/next";
 
 export const klozon = createNextKlozonClient({
   baseUrl: process.env.KLOZON_BASE_URL!,
@@ -135,7 +135,7 @@ export const metadata = buildNextMetadata({
 import {
   createNuxtKlozonClient,
   createKlozonNuxtComposables,
-} from "@klozon/nuxt";
+} from "@klozon-ai/nuxt";
 
 const client = createNuxtKlozonClient({
   baseUrl: useRuntimeConfig().public.klozonBaseUrl,
@@ -152,7 +152,7 @@ const products = await useKlozonList("product", { page: 1, pageSize: 12 });
 ```ts
 // astro.config.mjs
 import { defineConfig } from "astro/config";
-import { klozon } from "@klozon/astro";
+import { klozon } from "@klozon-ai/astro";
 
 export default defineConfig({
   integrations: [
@@ -165,12 +165,12 @@ export default defineConfig({
 });
 ```
 
-Render SEO tags directly in your layout. `@klozon/core` provides the JSON-LD
+Render SEO tags directly in your layout. `@klozon-ai/core` provides the JSON-LD
 builders, so the head markup stays in your own project:
 
 ```astro
 ---
-import { buildJsonLd } from "@klozon/core";
+import { buildJsonLd } from "@klozon-ai/core";
 
 const jsonLd = buildJsonLd({ kind: "WebSite", siteUrl: Astro.url.origin, data: siteConfig });
 const serialized = JSON.stringify(jsonLd);
@@ -188,7 +188,7 @@ Pass the SvelteKit `event` to `fromSvelteLoadEvent` in a `load` function. The ad
 
 ```ts
 // src/routes/products/+page.server.ts
-import { fromSvelteLoadEvent } from "@klozon/svelte";
+import { fromSvelteLoadEvent } from "@klozon-ai/svelte";
 
 export async function load(event) {
   const klozon = fromSvelteLoadEvent(event, {
@@ -211,26 +211,26 @@ The core package also exports these framework-agnostic utilities:
 
 ## Create a Site
 
-Use the `@klozon/create-site` CLI to generate a frontend project from a starter:
+Use the `@klozon-ai/create-site` CLI to generate a frontend project from a starter:
 
 ```sh
-npm exec --yes --package @klozon/create-site -- create-klozon-site ./my-site
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site ./my-site
 ```
 
 You can also specify an npm or HTTPS starter:
 
 ```sh
-npm exec --yes --package @klozon/create-site -- \
+npm exec --yes --package @klozon-ai/create-site -- \
   create-klozon-site ./my-site --starter <npm-package[@range]|https-url>
 ```
 
-Pass `--framework <name>` when the starter declares more than one framework; it defaults to `astro`. Capability and framework names are data, not an SDK whitelist: a starter may require any capability name the engine accepts, and its `engine` / `sdk` ranges are checked with the same grammar as `klz init`. See [`@klozon/create-site`](packages/create-site/README.md).
+Pass `--framework <name>` when the starter declares more than one framework; it defaults to `astro`. Capability and framework names are data, not an SDK whitelist: a starter may require any capability name the engine accepts, and its `engine` / `sdk` ranges are checked with the same grammar as `klz init`. See [`@klozon-ai/create-site`](packages/create-site/README.md).
 
 HTTPS tarballs require `--integrity sha256-...`. List featured starters, use the offline cache, or view other options:
 
 ```sh
-npm exec --yes --package @klozon/create-site -- create-klozon-site --list
-npm exec --yes --package @klozon/create-site -- create-klozon-site --help
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --list
+npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --help
 ```
 
 After generating the project, follow the prompts to copy `.env.example` to `.env` and configure `KLOZON_BASE_URL` and `KLOZON_SITE`. Then install dependencies and start the development server. The CLI does not configure admin credentials, a database, or OpsVault.
@@ -244,4 +244,4 @@ pnpm test
 pnpm build
 ```
 
-You can also run a package's `typecheck`, `test`, or `build` script from its directory. The site creation tool's install integration test must be explicitly enabled: `pnpm --filter @klozon/create-site test:install`.
+You can also run a package's `typecheck`, `test`, or `build` script from its directory. The site creation tool's install integration test must be explicitly enabled: `pnpm --filter @klozon-ai/create-site test:install`.

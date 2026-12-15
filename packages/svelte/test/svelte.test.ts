@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createSvelteKlozonClient, fromSvelteLoadEvent } from "../src/index.ts";
 
-test("fromSvelteLoadEvent forwards event.fetch to @klozon/core", async () => {
+test("fromSvelteLoadEvent forwards event.fetch to @klozon-ai/core", async () => {
   let fetchCalled = 0;
   let requestedUrl = "";
 

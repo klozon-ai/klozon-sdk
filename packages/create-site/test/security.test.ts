@@ -40,8 +40,8 @@ for (const [name, files, code] of [
   ["incompatible engine", starterFiles({ template: { frameworks: { astro: { version: "1.0.0", directory: "astro", engine: ">=99.0.0", sdk: "0.1.0" } } } }), "INCOMPATIBLE_ENGINE"],
   ["invalid capability name", starterFiles({ template: { capabilities: { "not valid": true } } }), "INVALID_CAPABILITY"],
   ["capability list form", starterFiles({ template: { capabilities: ["leadForm"] } }), "INVALID_MANIFEST"],
-  ["local dependency", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/core": "file:../../sdk" } } }), "UNSAFE_PACKAGE"],
-  ["workspace override", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon/core": "workspace:*" } } }), "UNSAFE_PACKAGE"],
+  ["local dependency", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon-ai/core": "file:../../sdk" } } }), "UNSAFE_PACKAGE"],
+  ["workspace override", starterFiles({ packageJson: { name: "bad", dependencies: { "@klozon-ai/core": "workspace:*" } } }), "UNSAFE_PACKAGE"],
   ["backend files", starterFiles({ extra: [{ path: "package/astro/data/site.db", contents: "not allowed" }] }), "UNSAFE_PACKAGE"],
 ] as const) {
   test(`unsafe or incompatible package leaves no project: ${name}`, () => assertFailedGeneration(files, code));

@@ -1,16 +1,16 @@
-# @klozon/svelte
+# @klozon-ai/svelte
 
 SvelteKit load helpers that wire the Klozon client to SvelteKit's `event.fetch`.
 
 ```sh
-pnpm add @klozon/svelte @klozon/core @sveltejs/kit
+pnpm add @klozon-ai/svelte @klozon-ai/core @sveltejs/kit
 ```
 
 ## Usage
 
 ```ts
 // src/routes/+page.ts
-import { fromSvelteLoadEvent } from "@klozon/svelte";
+import { fromSvelteLoadEvent } from "@klozon-ai/svelte";
 
 export async function load(event) {
   const klozon = fromSvelteLoadEvent(event, {
@@ -22,7 +22,7 @@ export async function load(event) {
 }
 ```
 
-`fromSvelteLoadEvent` forwards `event.fetch` to `@klozon/core`, so requests made
+`fromSvelteLoadEvent` forwards `event.fetch` to `@klozon-ai/core`, so requests made
 during a load function participate in SvelteKit's SSR fetch deduplication and
 invalidation. Use `createSvelteKlozonClient(config, eventFetch?)` directly when
 you need a custom fetch.

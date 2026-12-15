@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Publish @klozon/* packages to npm in dependency order.
+# Publish @klozon-ai/* packages to npm in dependency order.
 #
 # Prerequisites (check before running; this script does not publish blindly):
 #   1. `npm login` — the current machine is NOT authenticated.
-#      Your account must have publish rights for the @klozon scope.
+#      Your account must have publish rights for the @klozon-ai scope.
 #   2. All package versions in packages/*/package.json match the SDK version
 #      pinned in the engine's template.yaml and remote/types.go (currently 0.1.0).
 #   3. `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm test` are green.
@@ -34,7 +34,7 @@ fi
 
 for pkg in core astro next nuxt svelte create-site; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
-  echo "  @klozon/$pkg@$version"
+  echo "  @klozon-ai/$pkg@$version"
 done
 
 # Build from scratch so dist/ matches the committed sources.
@@ -44,13 +44,13 @@ pnpm build
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 (cd packages/astro && pnpm pack --pack-destination "$tmpdir" >/dev/null)
-astro_dep="$(tar xOf "$tmpdir"/klozon-astro-*.tgz package/package.json \
-  | python3 -c "import json,sys;print(json.load(sys.stdin)['dependencies']['@klozon/core'])")"
+astro_dep="$(tar xOf "$tmpdir"/klozon-ai-astro-*.tgz package/package.json \
+  | python3 -c "import json,sys;print(json.load(sys.stdin)['dependencies']['@klozon-ai/core'])")"
 if [[ "$astro_dep" == workspace:* ]]; then
   echo "ERROR: workspace protocol leaked into the tarball" >&2
   exit 1
 fi
-echo "packed @klozon/astro depends on @klozon/core@$astro_dep"
+echo "packed @klozon-ai/astro depends on @klozon-ai/core@$astro_dep"
 
 # --- publish -----------------------------------------------------------------
 # core first: every adapter declares a hard dependency on it. pnpm publish -r
@@ -64,19 +64,19 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 for pkg in "${PKGS[@]}"; do
-  echo "--- publishing @klozon/$pkg ---"
+  echo "--- publishing @klozon-ai/$pkg ---"
   (cd "packages/$pkg" && pnpm publish --registry https://registry.npmjs.org --access public --no-git-checks)
 done
 
 # --- verify ------------------------------------------------------------------
 for pkg in "${PKGS[@]}"; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
-  published="$(npm view "@klozon/$pkg@$version" version 2>/dev/null || true)"
+  published="$(npm view "@klozon-ai/$pkg@$version" version 2>/dev/null || true)"
   if [[ "$published" != "$version" ]]; then
-    echo "ERROR: @klozon/$pkg@$version not visible on npm" >&2
+    echo "ERROR: @klozon-ai/$pkg@$version not visible on npm" >&2
     exit 1
   fi
-  echo "verified @klozon/$pkg@$published"
+  echo "verified @klozon-ai/$pkg@$published"
 done
 
 echo "SDK packages published. Next: publish the starter (see docs/starter-publishing.md),"

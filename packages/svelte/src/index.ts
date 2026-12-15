@@ -1,4 +1,4 @@
-import { createKlozonClient, type KlozonClientConfig } from "@klozon/core";
+import { createKlozonClient, type KlozonClientConfig } from "@klozon-ai/core";
 
 export interface SvelteLoadEventLike {
   fetch: typeof globalThis.fetch;
@@ -18,7 +18,7 @@ export function createSvelteKlozonClient(
 }
 
 /**
- * Convenience helper for SvelteKit load(event) functions to forward event.fetch to @klozon/core.
+ * Convenience helper for SvelteKit load(event) functions to forward event.fetch to @klozon-ai/core.
  */
 export function fromSvelteLoadEvent(
   event: SvelteLoadEventLike,
