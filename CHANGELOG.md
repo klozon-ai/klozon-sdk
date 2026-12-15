@@ -8,14 +8,14 @@
   （超时、`headers` 与 `requestInitFactory` 注入、`fallback` 降级、错误回调）。写请求（`POST`/`PUT`/`PATCH`/
   `DELETE`）不参与并发去重、不缓存，两次相同提交都会真正到达服务端。SDK 不拼接任何 SQL：路由白名单、RBAC、
   能力熔断、事务与审计始终在服务端生效。
-- **路由类型增强**：开放接口 `RouteMap`（由 `klz routes export --ts --module @klozon/core` 生成），
+- **路由类型增强**：开放接口 `RouteMap`（由 `klz routes export --ts --module @klozon-ai/core` 生成），
   以及 `RouteMethodOf` / `RouteCallOptions` / `RouteCallArgs` / `RouteResponse` / `RouteMeta`。
   响应 `meta` 提供 `rowCount` 与 `truncated`。
 - **稳定错误码类型**：`RouteErrorCode`、`ROUTE_ERROR_CODES`、`isRouteErrorCode`、`isRouteError`，
   覆盖 `ROUTE_NOT_FOUND` / `INVALID_ROUTE` / `INVALID_QUERY` / `UNAUTHORIZED` / `FORBIDDEN` /
   `FEATURE_DISABLED` / `ENGINE_TOO_OLD` / `ROUTE_TIMEOUT`。传输层失败（`TIMEOUT`、`HTTP_ERROR` 等）不算路由错误。
-- **`@klozon/next`**：`/api/v1/ext/{id}` 读路由派生 `klozon:ext:{id}` 缓存标签。
-- **`@klozon/nuxt`**：`useKlozonRoute(id, options)` 组合式。
+- **`@klozon-ai/next`**：`/api/v1/ext/{id}` 读路由派生 `klozon:ext:{id}` 缓存标签。
+- **`@klozon-ai/nuxt`**：`useKlozonRoute(id, options)` 组合式。
 
 ### Changed
 
@@ -27,15 +27,15 @@
 
 ### Fixed
 
-- **`@klozon/next` 不再给写路由注入缓存**：非 GET 请求强制 `cache: "no-store"` 并丢弃 `next` 选项
+- **`@klozon-ai/next` 不再给写路由注入缓存**：非 GET 请求强制 `cache: "no-store"` 并丢弃 `next` 选项
   （包括调用方通过 `requestInitFactory` 传入的 `tags` / `revalidate`），避免业务操作被重放或合并。
-- **`@klozon/nuxt` 写路由与带令牌读不再进入 `useAsyncData`**：避免业务操作被按键重放，以及不同主体共享同一份响应。
+- **`@klozon-ai/nuxt` 写路由与带令牌读不再进入 `useAsyncData`**：避免业务操作被按键重放，以及不同主体共享同一份响应。
 
 ## Unreleased — capability-framework-decoupling
 
 ### Changed
 
-- **`@klozon/create-site` 能力名不再走白名单**：默认只按引擎 `naming.ValidIdentifier` 校验，非法名称返回
+- **`@klozon-ai/create-site` 能力名不再走白名单**：默认只按引擎 `naming.ValidIdentifier` 校验，非法名称返回
   `INVALID_CAPABILITY`。`SUPPORTED_CAPABILITIES` 仍导出，仅在显式传入
   `validateStarter(root, version, framework, allowlist)` 时保留 `INCOMPATIBLE_CAPABILITY` 行为。
 - **能力声明必须是 `name: boolean` 映射**（`template.yaml` 与 `template.manifest.json`），数组形式不再被接受，
