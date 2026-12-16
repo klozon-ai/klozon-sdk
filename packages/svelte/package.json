@@ -1,6 +1,6 @@
 {
   "name": "@klozon-ai/svelte",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SvelteKit load helpers and client wiring for Klozon",
   "license": "Apache-2.0",
   "type": "module",
