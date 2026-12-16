@@ -21,10 +21,6 @@ jobs:
         with:
           path: sdk
 
-      # create-site's shared-fixtures test needs the private engine repo as a
-      # sibling checkout. It skips itself when that generator is unavailable,
-      # so public CI does not depend on a private repository token.
-
       - uses: pnpm/action-setup@v4
         with:
           version: 12.16.1

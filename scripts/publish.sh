@@ -32,7 +32,7 @@ if [[ $DRY_RUN -eq 0 ]]; then
   echo "npm identity: $(npm whoami)"
 fi
 
-for pkg in core astro next nuxt svelte create-site; do
+for pkg in core astro next nuxt svelte; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
   echo "  @klozon-ai/$pkg@$version"
 done
@@ -55,7 +55,7 @@ echo "packed @klozon-ai/astro depends on @klozon-ai/core@$astro_dep"
 # --- publish -----------------------------------------------------------------
 # core first: every adapter declares a hard dependency on it. pnpm publish -r
 # resolves the topological order, but we make it explicit for auditability.
-PKGS=(core astro next nuxt svelte create-site)
+PKGS=(core astro next nuxt svelte)
 
 if [[ $DRY_RUN -eq 1 ]]; then
   echo "--- DRY RUN (nothing will be published) ---"

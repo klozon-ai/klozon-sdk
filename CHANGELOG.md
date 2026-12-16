@@ -35,9 +35,6 @@
 
 ### Changed
 
-- **`@klozon-ai/create-site` 能力名不再走白名单**：默认只按引擎 `naming.ValidIdentifier` 校验，非法名称返回
-  `INVALID_CAPABILITY`。`SUPPORTED_CAPABILITIES` 仍导出，仅在显式传入
-  `validateStarter(root, version, framework, allowlist)` 时保留 `INCOMPATIBLE_CAPABILITY` 行为。
 - **能力声明必须是 `name: boolean` 映射**（`template.yaml` 与 `template.manifest.json`），数组形式不再被接受，
   与引擎的 `map[string]bool` 一致。
 - **manifest 级声明优先**：`template.manifest.json` 的 `engine` / `sdk` / `capabilities` 覆盖 framework 与

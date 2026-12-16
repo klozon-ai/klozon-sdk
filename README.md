@@ -1,6 +1,6 @@
 # Klozon SDK
 
-Klozon SDK is a collection of client libraries for TypeScript frontend projects. It helps websites read from the Klozon Content API, submit forms, and generate data for SEO/GEO. This pnpm monorepo includes a framework-agnostic core SDK, framework adapters, and a site creation tool.
+Klozon SDK is a collection of client libraries for TypeScript frontend projects. It helps websites read from the Klozon Content API, submit forms, and generate data for SEO/GEO. This pnpm monorepo includes a framework-agnostic core SDK and framework adapters.
 
 ## Packages
 
@@ -11,11 +11,10 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 | `@klozon-ai/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
 | [`@klozon-ai/astro`](packages/astro/README.md) | Astro integration and client factory |
 | `@klozon-ai/svelte` | SvelteKit client factory and `load` event adapter |
-| `@klozon-ai/create-site` | CLI for creating frontend sites from starters |
 
 ## Requirements
 
-- Node.js 20 or later. Astro and the site creation tool require Node.js 20.19 or later.
+- Node.js 20 or later. Astro requires Node.js 20.19 or later.
 - Install the framework used by your project when using its adapter. See each package's `package.json` for peer dependency versions.
 
 ## Installation
@@ -209,32 +208,6 @@ The core package also exports these framework-agnostic utilities:
 - `buildSitemapXml(entries, siteUrl)`: Generate an XML sitemap.
 - `buildLlmsTxt(options)`: Generate `llms.txt` content.
 
-## Create a Site
-
-Use the `@klozon-ai/create-site` CLI to generate a frontend project from a starter:
-
-```sh
-npm exec --yes --package @klozon-ai/create-site -- create-klozon-site ./my-site
-```
-
-You can also specify an npm or HTTPS starter:
-
-```sh
-npm exec --yes --package @klozon-ai/create-site -- \
-  create-klozon-site ./my-site --starter <npm-package[@range]|https-url>
-```
-
-Pass `--framework <name>` when the starter declares more than one framework; it defaults to `astro`. Capability and framework names are data, not an SDK whitelist: a starter may require any capability name the engine accepts, and its `engine` / `sdk` ranges are checked with the same grammar as `klz init`. See [`@klozon-ai/create-site`](packages/create-site/README.md).
-
-HTTPS tarballs require `--integrity sha256-...`. List featured starters, use the offline cache, or view other options:
-
-```sh
-npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --list
-npm exec --yes --package @klozon-ai/create-site -- create-klozon-site --help
-```
-
-After generating the project, follow the prompts to copy `.env.example` to `.env` and configure `KLOZON_BASE_URL` and `KLOZON_SITE`. Then install dependencies and start the development server. The CLI does not configure admin credentials, a database, or OpsVault.
-
 ## Development
 
 ```sh
@@ -244,4 +217,4 @@ pnpm test
 pnpm build
 ```
 
-You can also run a package's `typecheck`, `test`, or `build` script from its directory. The site creation tool's install integration test must be explicitly enabled: `pnpm --filter @klozon-ai/create-site test:install`.
+You can also run a package's `typecheck`, `test`, or `build` script from its directory.
