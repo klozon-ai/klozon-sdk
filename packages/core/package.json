@@ -1,6 +1,6 @@
 {
   "name": "@klozon-ai/core",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "Framework-agnostic TypeScript client and SEO tools for Klozon",
   "license": "Apache-2.0",
   "type": "module",

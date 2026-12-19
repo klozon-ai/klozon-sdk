@@ -5,7 +5,7 @@
 #   1. `npm login` — the current machine is NOT authenticated.
 #      Your account must have publish rights for the @klozon-ai scope.
 #   2. All package versions in packages/*/package.json match the SDK version
-#      pinned in the engine's template.yaml and remote/types.go (currently 0.1.0).
+#      pinned in the engine's template.yaml and remote/types.go (currently 1.0.0).
 #   3. `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm test` are green.
 #
 # Usage:
@@ -55,7 +55,7 @@ echo "packed @klozon-ai/astro depends on @klozon-ai/core@$astro_dep"
 # --- publish -----------------------------------------------------------------
 # core first: every adapter declares a hard dependency on it. pnpm publish -r
 # resolves the topological order, but we make it explicit for auditability.
-PKGS=(core astro next nuxt svelte)
+PKGS=(core astro next nuxt svelte storefront)
 
 if [[ $DRY_RUN -eq 1 ]]; then
   echo "--- DRY RUN (nothing will be published) ---"

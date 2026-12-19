@@ -1,6 +1,6 @@
 {
   "name": "@klozon-ai/nuxt",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "Nuxt composables and Nitro cache helpers for Klozon",
   "license": "Apache-2.0",
   "type": "module",
