@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — multi-site observation
+
+- Added createWorkflowFleet for bounded, read-only reports and summaries using distinct per-site Agent credentials.
+
 ## Unreleased — workflow observations
 
 - Added createWorkflowObserver with server-side authenticated history, report, metrics, summary and record operations. Requires engine migration 0014.

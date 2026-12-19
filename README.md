@@ -222,3 +222,5 @@ You can also run a package's `typecheck`, `test`, or `build` script from its dir
 ### Private workflow observations
 
 The core SDK exposes a separate server-side client for run history, reports and measured outcomes. See [workflow observations](packages/core/README.md#workflow-observations). Supply a dedicated scoped Agent credential per role.
+
+For server-side comparisons across independent sites, use [createWorkflowFleet](packages/core/README.md#read-only-multi-site-reports). Each site supplies its own credential and returns its own report or error.

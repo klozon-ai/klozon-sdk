@@ -155,3 +155,24 @@ await reporter.record({
 ```
 
 Readers need workflow:observe. Reporters need workflow:measure. The latter records a numeric observation immediately on a completed run. Retry with the exact same event key and data. A conflict throws OBSERVATION_CONFLICT. Query times are RFC3339 whole seconds, inclusive since and exclusive until. Reports use run creation, history uses transition time, and points use observation time. Timestamps in results are Unix seconds. Page with limit and offset. Treat snapshots as incomplete history and compare only matching versions, sources and units.
+
+## Read-only multi-site reports
+
+On a trusted server, configure a separate HTTPS origin and a distinct workflow:observe token provider for each site. HTTP is allowed for loopback tests. Configure inventory from trusted deployment settings. Never accept endpoint or credential routing from a public request.
+
+```ts
+import { createWorkflowFleet } from "@klozon-ai/core";
+
+const fleet = createWorkflowFleet([
+  { site: "alpha", baseUrl: "https://a.example", token: () => process.env.ALPHA_MONITOR! },
+  { site: "beta", baseUrl: "https://b.example", token: () => process.env.BETA_MONITOR! },
+], 2);
+const results = await fleet.report({ since: "2026-12-01T00:00:00Z", limit: 50 });
+for (const result of results) {
+  if (result.ok) console.log(result.site, result.data);
+  else console.warn(result.site, result.code);
+}
+const readings = await fleet.summary({ metric: "quantity" });
+```
+
+The optional concurrency argument defaults to 4 and accepts 1 to 32. Each method resolves fresh credentials, rejects reused tokens before dispatch and returns results in inventory order. Credential lookup and HTTP requests each have a per-site timeout. Custom fetch implementations must honor AbortSignal. Errors use CREDENTIAL_UNAVAILABLE, SHARED_CREDENTIAL or REQUEST_FAILED. Pagination applies per site. Results never combine different units, contract versions or sites. Use a separate site-scoped execution host for writes.
