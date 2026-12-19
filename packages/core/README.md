@@ -107,24 +107,6 @@ their own codes (`TIMEOUT`, `HTTP_ERROR`, …).
 `buildSitemapXml`, and `buildLlmsTxt` are framework-agnostic and re-exported
 from the package root.
 
-## Member checkout
-
-Use a per-user session in a storefront or server-side adapter. Never use an administrative Agent credential. Use the same requestKey for retries of the same checkout.
-
-```ts
-import { createStorefront } from "@klozon-ai/core";
-const shop = createStorefront({baseUrl, site});
-const {token} = await shop.login(email, password);
-const order = await shop.checkout(token, {
-  requestKey, customerName, phone, shippingAddress,
-  items: [{productSlug: "widget", quantity: 2}],
-});
-const payment = await shop.payment(token, order.id);
-const current = await shop.order(token, order.id);
-```
-
-Display the server total and payment.qrCode for WeChat Native. Only the confirmed order state establishes payment. Requests use no-store and do not follow redirects.
-
 ## Workflow observations
 
 Use `createWorkflowObserver` from an authorized server process with a trusted API origin. Never put an Agent token in public pages, browser configuration or a shared HTTP cache. A credential callback runs on every request. The client disables cookies, redirect following and caching. Requires engine migration 0014.

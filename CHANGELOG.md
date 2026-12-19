@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — standalone storefront (breaking)
+
+Import the member, cart, order and payment client from `@klozon-ai/storefront` and explicitly supply the independent service URL. Core no longer exports the storefront client.
+
 ## Unreleased — intake privacy
 
 - Generated metadata restricts intake targets and excludes private intake types from public list, detail and singleton calls.

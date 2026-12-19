@@ -28,7 +28,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           EXPECTED="${TAG#v}"
-          for pkg in core astro next nuxt svelte; do
+          for pkg in core astro next nuxt svelte storefront; do
             actual="$(node -p "require('./packages/$pkg/package.json').version")"
             if [ "$actual" != "$EXPECTED" ]; then
               echo "Version mismatch in packages/$pkg/package.json: expected $EXPECTED, got $actual" >&2
@@ -54,7 +54,7 @@ jobs:
       - name: Pack tarballs
         run: |
           mkdir -p release-assets
-          for pkg in core astro next nuxt svelte; do
+          for pkg in core astro next nuxt svelte storefront; do
             pnpm --dir "packages/$pkg" pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
           done
 

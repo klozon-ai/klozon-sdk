@@ -9,6 +9,7 @@ Klozon SDK is a collection of client libraries for TypeScript frontend projects.
 | [`@klozon-ai/core`](packages/core/README.md) | Core API client, media URL resolution, and JSON-LD, sitemap, and `llms.txt` generators |
 | `@klozon-ai/next` | Next.js App Router client, cache tags, and Metadata helpers |
 | `@klozon-ai/nuxt` | Nuxt client, `useAsyncData` composables, and Nitro cache options |
+| [`@klozon-ai/storefront`](packages/storefront/README.md) | Optional standalone storefront client with a separate API origin |
 | [`@klozon-ai/astro`](packages/astro/README.md) | Astro integration and client factory |
 | `@klozon-ai/svelte` | SvelteKit client factory and `load` event adapter |
 

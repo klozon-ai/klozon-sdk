@@ -21,3 +21,11 @@ test("SDK package publishes runtime, declarations, and license", () => {
     default: "./dist/index.js",
   });
 });
+
+test("core ships no storefront client or transactional endpoints", async () => {
+  const core = await import("../dist/index.js");
+  assert.equal("createStorefront" in core, false);
+  for (const f of ["dist/index.js", "dist/index.d.ts"]) {
+    assert.doesNotMatch(readFileSync(join(packageRoot, f), "utf8"), /createStorefront|StorePayment|StoreOrder|api\/v1\/(orders|payments|carts)/);
+  }
+});
