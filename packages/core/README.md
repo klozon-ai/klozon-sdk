@@ -166,3 +166,7 @@ With generated ContentMetaMap declarations, list, get and singleton exclude publ
 ### Private run artifacts
 
 Use createArtifactReader only on a trusted server. Supply a token callback for an authorized site identity with artifact:read. Only explicitly shared or self-produced items are visible. list(runId) returns the first 50 visible metadata entries. read(receipt) returns a Uint8Array after checking the size and SHA-256 against the selected metadata. A file can expire between calls. Never cache private responses or pass tokens to browser components.
+
+### Service discovery
+
+On a trusted server use verifySiteService(origin, {site, name, version, digest}) to compare an independent service against a trusted protocol 1 pin. The origin is an operator-controlled HTTPS origin or loopback HTTP. This probe does not send an Agent token, follow redirects or grant permissions. It verifies the service receipt, never an external business outcome.
