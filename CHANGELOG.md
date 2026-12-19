@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — workflow observations
+
+- Added createWorkflowObserver with server-side authenticated history, report, metrics, summary and record operations. Requires engine migration 0014.
+
 ## Unreleased — declarative-business-routes
 
 ### Added

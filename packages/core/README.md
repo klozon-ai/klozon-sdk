@@ -124,3 +124,34 @@ const current = await shop.order(token, order.id);
 ```
 
 Display the server total and payment.qrCode for WeChat Native. Only the confirmed order state establishes payment. Requests use no-store and do not follow redirects.
+
+## Workflow observations
+
+Use `createWorkflowObserver` from an authorized server process with a trusted API origin. Never put an Agent token in public pages, browser configuration or a shared HTTP cache. A credential callback runs on every request. The client disables cookies, redirect following and caching. Requires engine migration 0014.
+
+```ts
+import { createWorkflowObserver } from "@klozon-ai/core";
+
+const monitor = createWorkflowObserver({
+  baseUrl: process.env.KLOZON_BASE_URL!,
+  site: "demo",
+  token: () => process.env.MONITOR_TOKEN!,
+  agent: "monitor",
+});
+const report = await monitor.report({workflow: "sample", since: "2026-12-01T00:00:00Z"});
+const history = await monitor.history(runId, {limit: 100});
+const points = await monitor.metrics({run: runId});
+const series = await monitor.summary({metric: "quantity", run: runId});
+
+const reporter = createWorkflowObserver({
+  baseUrl: process.env.KLOZON_BASE_URL!,
+  site: "demo",
+  token: () => process.env.REPORTER_TOKEN!,
+});
+await reporter.record({
+  runId, metric: "quantity", unit: "items", value: 4,
+  key: "window-1", at: "2026-12-02T00:00:00Z",
+});
+```
+
+Readers need workflow:observe. Reporters need workflow:measure. The latter records a numeric observation immediately on a completed run. Retry with the exact same event key and data. A conflict throws OBSERVATION_CONFLICT. Query times are RFC3339 whole seconds, inclusive since and exclusive until. Reports use run creation, history uses transition time, and points use observation time. Timestamps in results are Unix seconds. Page with limit and offset. Treat snapshots as incomplete history and compare only matching versions, sources and units.

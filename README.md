@@ -218,3 +218,7 @@ pnpm build
 ```
 
 You can also run a package's `typecheck`, `test`, or `build` script from its directory.
+
+### Private workflow observations
+
+The core SDK exposes a separate server-side client for run history, reports and measured outcomes. See [workflow observations](packages/core/README.md#workflow-observations). Supply a dedicated scoped Agent credential per role.
