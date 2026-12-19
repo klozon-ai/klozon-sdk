@@ -17,7 +17,7 @@ export interface ContentMap {}
 export interface ContentMetaMap {}
 
 /**
- * Open interface meant to be augmented by `klz routes export --ts --module
+ * Open interface meant to be augmented by `klz route export --ts --module
  * @klozon-ai/core`. Each entry describes one declarative business route: its
  * `method`, query `params`, JSON `body` and `result` type.
  *
@@ -83,6 +83,13 @@ export type SingletonType<TMeta = ContentMetaMap> = {
 export type PublicIntakeType<TMeta = ContentMetaMap> = {
   [K in keyof TMeta]: TMeta[K] extends { publicIntake: true } ? K : never;
 }[keyof TMeta];
+
+/** Intake records are private even when the endpoint accepts anonymous submissions. */
+export type ReadableType<TMap = ContentMap, TMeta = ContentMetaMap> =
+  Exclude<ContentType<TMap>, PublicIntakeType<TMeta>>;
+
+export type IntakeTarget<TMeta = ContentMetaMap> =
+  keyof TMeta extends never ? string : PublicIntakeType<TMeta> & string;
 
 /** Relation names declared by content type T. */
 export type RelationName<T extends string, TMeta = ContentMetaMap> =
@@ -428,7 +435,7 @@ const DEFAULT_TIMEOUT_MS = 5000;
 export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
   mediaUrl(key?: string | null): string;
   list<
-    T extends ContentType<TMap>,
+    T extends ReadableType<TMap, TMeta>,
     F extends FieldSelection<T, TMap> | undefined = undefined,
     I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
   >(
@@ -436,7 +443,7 @@ export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
     options?: ListOptions<T, F, TMap, TMeta, I>,
   ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I>[]>>;
   get<
-    T extends ContentType<TMap>,
+    T extends ReadableType<TMap, TMeta>,
     F extends FieldSelection<T, TMap> | undefined = undefined,
     I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
   >(
@@ -445,7 +452,7 @@ export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
     options?: GetOptions<T, F, TMap, TMeta, I>,
   ): Promise<ApiResponse<ProjectedItem<T, F, TMap, TMeta, I> | null>>;
   singleton<
-    T extends ContentType<TMap>,
+    T extends ReadableType<TMap, TMeta>,
     I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
   >(
     type: T,
@@ -486,7 +493,7 @@ export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
     ...args: RouteCallArgs<TId, TBody, TResult>
   ): Promise<RouteResponse<TResult>>;
   intake(
-    type: string,
+    type: IntakeTarget<TMeta>,
     payload: Record<string, unknown>,
     options?: RequestOptions<Record<string, unknown>>,
   ): Promise<ApiResponse<Record<string, unknown>>>;
@@ -652,7 +659,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
     },
 
     list<
-      T extends ContentType<TMap>,
+      T extends ReadableType<TMap, TMeta>,
       F extends FieldSelection<T, TMap> | undefined = undefined,
       I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
     >(
@@ -677,7 +684,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
     },
 
     get<
-      T extends ContentType<TMap>,
+      T extends ReadableType<TMap, TMeta>,
       F extends FieldSelection<T, TMap> | undefined = undefined,
       I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
     >(
@@ -694,7 +701,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
     },
 
     singleton<
-      T extends ContentType<TMap>,
+      T extends ReadableType<TMap, TMeta>,
       I extends readonly IncludeName<T, TMeta>[] | undefined = undefined,
     >(
       type: T,
@@ -758,7 +765,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
     },
 
     intake(
-      type: string,
+      type: IntakeTarget<TMeta>,
       payload: Record<string, unknown>,
       options?: RequestOptions<Record<string, unknown>>,
     ): Promise<ApiResponse<Record<string, unknown>>> {

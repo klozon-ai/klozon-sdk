@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — intake privacy
+
+- Generated metadata restricts intake targets and excludes private intake types from public list, detail and singleton calls.
+
+
 ## Unreleased — multi-site observation
 
 - Added createWorkflowFleet for bounded, read-only reports and summaries using distinct per-site Agent credentials.

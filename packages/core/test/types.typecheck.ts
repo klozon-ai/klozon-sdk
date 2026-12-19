@@ -176,3 +176,12 @@ export async function routeErrorCodesAreTyped() {
 
   return { code, known, isRoute, unknown };
 }
+
+// Public forms can be submitted, never listed or fetched from the public client.
+void client.intake("lead", {name:"test"});
+// @ts-expect-error Non-intake types cannot receive public submissions.
+void client.intake("product", {});
+// @ts-expect-error Private intake records are excluded from public reads.
+void client.list("lead");
+// @ts-expect-error Private intake records cannot be read by slug.
+void client.get("lead", "example");

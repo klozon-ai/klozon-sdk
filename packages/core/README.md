@@ -176,3 +176,7 @@ const readings = await fleet.summary({ metric: "quantity" });
 ```
 
 The optional concurrency argument defaults to 4 and accepts 1 to 32. Each method resolves fresh credentials, rejects reused tokens before dispatch and returns results in inventory order. Credential lookup and HTTP requests each have a per-site timeout. Custom fetch implementations must honor AbortSignal. Errors use CREDENTIAL_UNAVAILABLE, SHARED_CREDENTIAL or REQUEST_FAILED. Pagination applies per site. Results never combine different units, contract versions or sites. Use a separate site-scoped execution host for writes.
+
+### Private intake types
+
+With generated ContentMetaMap declarations, list, get and singleton exclude publicIntake models. The intake method accepts only declared intake types. Clients without generated metadata retain string keys. The server enforces visibility and rejects publication regardless of client typing. Use an authorized Agent for pending records.
