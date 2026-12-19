@@ -162,3 +162,7 @@ The optional concurrency argument defaults to 4 and accepts 1 to 32. Each method
 ### Private intake types
 
 With generated ContentMetaMap declarations, list, get and singleton exclude publicIntake models. The intake method accepts only declared intake types. Clients without generated metadata retain string keys. The server enforces visibility and rejects publication regardless of client typing. Use an authorized Agent for pending records.
+
+### Private run artifacts
+
+Use createArtifactReader only on a trusted server. Supply a token callback for an authorized site identity with artifact:read. Only explicitly shared or self-produced items are visible. list(runId) returns the first 50 visible metadata entries. read(receipt) returns a Uint8Array after checking the size and SHA-256 against the selected metadata. A file can expire between calls. Never cache private responses or pass tokens to browser components.
