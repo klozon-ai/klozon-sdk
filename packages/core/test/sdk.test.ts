@@ -595,3 +595,19 @@ test("route: stable error codes and route metadata are surfaced", async () => {
   assert.equal(res.meta?.rowCount, 1);
   assert.equal(res.meta?.truncated, true);
 });
+
+test("search and AI context share knowledge language and scope filters", async () => {
+  const client = createKlozonClient({
+    baseUrl: "http://localhost:8080",
+    fetch: async (input, init) => {
+      const params = init?.method === "POST"
+        ? JSON.parse(String(init.body))
+        : Object.fromEntries(new URL(String(input)).searchParams);
+      assert.equal(params.lang, "zh");
+      assert.equal(params.scope, "docs");
+      return Response.json({ok:true,data:[],meta:{mode:"hybrid"},error:null});
+    },
+  });
+  assert.equal((await client.search("headless",{lang:"zh",scope:"docs"})).meta?.mode,"hybrid");
+  await client.getAiContext({query:"headless",lang:"zh",scope:"docs"});
+});

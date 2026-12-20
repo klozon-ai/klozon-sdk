@@ -132,6 +132,7 @@ export interface ApiResponse<T> {
   data: T;
   meta?: {
     pagination?: PaginationMeta;
+    mode?: "fts" | "hybrid";
     [key: string]: unknown;
   };
   error: ApiErrorBody | null;
@@ -258,6 +259,8 @@ export interface SingletonOptions<
 }
 
 export interface SearchOptions extends RequestOptions<SearchResultItem[]> {
+  lang?: string;
+  scope?: string;
   types?: readonly string[];
   page?: number;
   pageSize?: number;
@@ -269,18 +272,28 @@ export interface SearchResultItem {
   slug: string;
   title: string;
   summary?: string;
+  href?: string;
+  heading?: string;
+  lang?: string;
+  scope?: string;
+  group?: string;
+  snippet?: string;
   published_at?: string;
   [key: string]: unknown;
 }
 
 export interface AiContextOptions extends RequestOptions<AiContextResult> {
   query: string;
+  lang?: string;
+  scope?: string;
   types?: readonly string[];
   limit?: number;
   maxChars?: number;
 }
 
 export interface AiContextSource {
+  href?: string;
+  heading?: string;
   type: string;
   slug: string;
   title: string;
@@ -719,6 +732,8 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
       const url = buildUrl("/api/v1/search", {
         site: options?.site ?? config.site,
         q: query,
+        lang: options?.lang,
+        scope: options?.scope,
         types: normalizeListParam(options?.types),
         page: options?.page !== undefined ? String(options.page) : undefined,
         pageSize: options?.pageSize !== undefined ? String(options.pageSize) : undefined,
@@ -738,6 +753,8 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
           body: JSON.stringify({
             site: options.site ?? config.site,
             query: options.query,
+            lang: options.lang,
+            scope: options.scope,
             types: options.types,
             limit: options.limit,
             maxChars: options.maxChars,
