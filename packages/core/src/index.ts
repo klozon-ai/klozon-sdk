@@ -5,3 +5,5 @@ export * from "./observations.js";
 export * from "./fleet.js";
 export * from "./artifacts.js";
 export * from "./services.js";
+export * from "./identity.js";
+export * from "./payment-adapter.js";
