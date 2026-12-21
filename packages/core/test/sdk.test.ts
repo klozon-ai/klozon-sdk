@@ -611,3 +611,125 @@ test("search and AI context share knowledge language and scope filters", async (
   assert.equal((await client.search("headless",{lang:"zh",scope:"docs"})).meta?.mode,"hybrid");
   await client.getAiContext({query:"headless",lang:"zh",scope:"docs"});
 });
+
+test("route preview and confirmation use headers only and keep retry scope", async () => {
+  const calls: Request[] = [];
+  const client = createKlozonClient({baseUrl:"https://site.example", site:"demo",
+    fetch: async (url, init) => {
+      calls.push(new Request(url, init));
+      return Response.json({ok:true, data:{}, meta:{replayed:calls.length === 3}});
+    },
+  });
+  const options = {method:"POST" as const, idempotencyKey:"req-1", subject:"member-1", body:{version:2}};
+  await client.route("advance", {...options, dryRun:true});
+  await client.route("advance", {...options, confirm:"proof", approveDigest:"a".repeat(64)});
+  const retry = await client.route("advance", {...options, confirm:"proof"});
+  assert.equal(retry.meta?.replayed,true);
+  assert.throws(() => client.route("advance", {...options, dryRun:true, confirm:"proof"}));
+  assert.throws(() => client.route("advance", {...options, idempotencyKey:" bad "}));
+  for (const [i, call] of calls.entries()) {
+    assert.equal(call.headers.get("Idempotency-Key"),"req-1");
+    assert.equal(call.headers.get("Klz-Subject"),"member-1");
+    assert.equal(call.headers.get("Klz-Dry-Run"),i===0?"true":null);
+    assert.equal(call.headers.get("Klz-Confirm"),i===0?null:"proof");
+    assert.equal(call.headers.get("Klz-Approve-Digest"),i===1?"a".repeat(64):null);
+    assert.equal(call.cache,"no-store");
+    assert.equal(call.redirect,"error");
+    assert.deepEqual(await call.json(),{version:2});
+  }
+  assert.ok(isRouteErrorCode("REVIEW_REQUIRED"));
+  assert.ok(isRouteErrorCode("IDEMPOTENCY_CONFLICT"));
+});
+
+test("restricted selected views bypass shared caching and can require complete rows", async () => {
+  const calls: Request[] = [];
+  const client = createKlozonClient({
+    baseUrl: "https://site.example",
+    site: "demo",
+    fetch: async (url, init) => {
+      calls.push(new Request(url, init));
+      return Response.json({ok:true, data:[{id:"sample"}],
+        meta:{view:"sample_get",columns:["id"],rowCount:1,truncated:true}});
+    },
+  });
+  const options = {privateView:true, headers:{Authorization:"Bearer fixture"}, params:{id:"sample"}};
+  const res = await client.view("sample_get", options);
+  assert.equal(res.meta?.truncated,true);
+  await assert.rejects(client.view("sample_get", {...options, requireComplete:true}), /truncated/);
+  for (const call of calls) {
+    assert.equal(call.cache,"no-store");
+    assert.equal(call.redirect,"error");
+    assert.equal(call.headers.get("Authorization"),"Bearer fixture");
+    assert.equal(new URL(call.url).searchParams.get("site"),"demo");
+  }
+});
+
+test("restricted financial view preserves exact minor-unit strings", async () => {
+  const client = createKlozonClient({
+    baseUrl: "https://site.example",
+    site: "demo",
+    fetch: async () => Response.json({ok:true, data:[{currency:"USD",net:"9007199254740993"}],
+      meta:{view:"revenue_incomeByCurrency",columns:["currency","net"],rowCount:1,truncated:false}}),
+  });
+  const result=await client.view<{currency:string;net:string}>("revenue_incomeByCurrency",{
+    privateView:true,requireComplete:true,
+  });
+  assert.equal(result.data?.[0].net,"9007199254740993");
+  assert.equal(BigInt(result.data![0].net),9007199254740993n);
+});
+
+test("basic chat uses a fixed site-bound JSON request independently of context retrieval", async () => {
+  const calls: Request[]=[];
+  const client=createKlozonClient({baseUrl:"https://site.example",site:"demo",fetch:async(url,init)=>{
+    calls.push(new Request(url,init));
+    return Response.json({ok:true,data:{id:"run",done:true,answer:"answer",sources:[],meta:{mode:"fts",truncated:false,totalCandidates:0},usage:{}}});
+  }});
+  const response=await client.chat({message:"question",lang:"en"});
+  assert.equal(response.data?.answer,"answer");
+  assert.equal(new URL(calls[0].url).pathname,"/api/v1/ai/chat");
+  assert.equal(calls[0].cache,"no-store");
+  assert.deepEqual(await calls[0].json(),{message:"question",lang:"en"});
+  await client.getAiContext({query:"question"});
+  assert.equal(new URL(calls[1].url).pathname,"/api/v1/ai/context");
+  assert.deepEqual(await calls[1].json(),{site:"demo",query:"question"});
+});
+
+test("workflowStream invokes selected synchronous AI workflow with optional delegated subject", async () => {
+  const calls: Request[] = [];
+  const client = createKlozonClient({
+    baseUrl: "https://site.example",
+    site: "demo",
+    headers: { Authorization: "Bearer proxy_token" },
+    fetch: async (url, init) => {
+      calls.push(new Request(url, init));
+      return Response.json({
+        ok: true,
+        data: {
+          id: "sync_1",
+          workflow: "crm-assistant",
+          done: true,
+          answer: "Lead score is A.",
+          sources: [],
+          meta: { mode: "fts", truncated: false, totalCandidates: 0 },
+          usage: { totalTokens: 20 },
+          toolCalls: [{ alias: "crm__get", action: "crm.get", mode: "read", outcome: "ok" }],
+        },
+      });
+    },
+  });
+  const res = await client.workflowStream({
+    workflow: "crm-assistant",
+    input: { message: "Check lead" },
+    subject: "member_alice",
+  });
+  assert.equal(res.data?.answer, "Lead score is A.");
+  assert.equal(new URL(calls[0].url).pathname, "/api/v1/workflows/stream");
+  assert.equal(calls[0].headers.get("Klz-Subject"), "member_alice");
+  assert.equal(calls[0].cache, "no-store");
+  assert.deepEqual(await calls[0].json(), { workflow: "crm-assistant", input: { message: "Check lead" } });
+
+  assert.throws(
+    () => client.workflowStream({ workflow: "crm-assistant", subject: "bad subject!" }),
+    /Invalid delegated subject/,
+  );
+});

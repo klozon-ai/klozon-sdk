@@ -32,13 +32,16 @@ if [[ $DRY_RUN -eq 0 ]]; then
   echo "npm identity: $(npm whoami)"
 fi
 
-for pkg in core astro next nuxt svelte; do
+for pkg in core astro next nuxt svelte ai-chat; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
   echo "  @klozon-ai/$pkg@$version"
 done
 
 # Build from scratch so dist/ matches the committed sources.
 pnpm build
+
+# Verify @klozon-ai/ai-chat integrity manifest matches its built artifacts.
+(cd packages/ai-chat && pnpm test)
 
 # Verify workspace:* is rewritten to a concrete version in packed tarballs.
 tmpdir="$(mktemp -d)"

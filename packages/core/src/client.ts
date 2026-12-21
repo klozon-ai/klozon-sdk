@@ -282,6 +282,21 @@ export interface SearchResultItem {
   [key: string]: unknown;
 }
 
+export interface AiChatOptions extends Omit<RequestOptions<AiChatResult>, "site"> {
+  message: string;
+  lang?: "zh" | "en";
+  previous?: string;
+}
+
+export interface AiChatResult {
+  done: boolean;
+  id: string;
+  answer: string;
+  sources: AiContextResult["sources"];
+  meta: AiContextResult["meta"];
+  usage: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
+}
+
 export interface AiContextOptions extends RequestOptions<AiContextResult> {
   query: string;
   lang?: string;
@@ -315,6 +330,10 @@ export interface AiContextResult {
 
 /** Options for a named SQL view request. */
 export interface ViewOptions<TRow = Record<string, unknown>> extends RequestOptions<TRow[]> {
+  /** Restricted named views: disable caching and redirects in the request pipeline. */
+  privateView?: boolean;
+  /** Reject truncated data when the caller needs the whole bounded result. */
+  requireComplete?: boolean;
   /** View parameters, encoded as query string values. */
   params?: Record<string, string | number | boolean>;
 }
@@ -343,6 +362,15 @@ export interface RouteOptions<
   TParams = Record<string, string | number | boolean>,
   TMethod extends RouteMethod = RouteMethod,
 > extends RequestOptions<TResult> {
+  /** Keep the same key and confirmation for retries. Use only on the server. */
+  idempotencyKey?: string;
+  /** Stable subject verified by a site-bound server proxy. Never trust incoming headers. */
+  subject?: string;
+  confirm?: string;
+  /** Independent reviewer: exact digest from the reviewed preview. */
+  approveDigest?: string;
+  /** For a write preview use RoutePreview as the result type. */
+  dryRun?: boolean;
   /** Route method; defaults to GET. */
   method?: TMethod;
   /** Query parameters, encoded as query string values. */
@@ -382,7 +410,25 @@ export type RouteCallArgs<
   : [options?: RouteCallOptions<TId, TBody, TResult, TMap>];
 
 /** Metadata a declarative route reports for its `list` and `single` shapes. */
+export interface RoutePreview {
+  route: string;
+  site: string;
+  method: RouteMethod;
+  parameters: string[];
+  steps: string[];
+  events: string[];
+  affectedRowsVerified: false;
+  expectedVersion?: number;
+  difference?: { current: Record<string, unknown>; target: Record<string, unknown> };
+  approvalDigest?: string;
+  intent: string;
+  confirm?: string;
+  expiresAt?: number;
+}
+
 export interface RouteMeta {
+  dryRun?: boolean;
+  replayed?: boolean;
   rowCount?: number;
   truncated?: boolean;
   [key: string]: unknown;
@@ -400,6 +446,10 @@ export type RouteErrorCode =
   | "FORBIDDEN"
   | "FEATURE_DISABLED"
   | "ENGINE_TOO_OLD"
+  | "ROUTE_CONFLICT"
+  | "REVIEW_REQUIRED"
+  | "IDEMPOTENCY_CONFLICT"
+  | "RECEIPT_UNAVAILABLE"
   | "ROUTE_TIMEOUT";
 
 /** Every stable route error code, in contract order. */
@@ -411,6 +461,7 @@ export const ROUTE_ERROR_CODES: readonly RouteErrorCode[] = [
   "FORBIDDEN",
   "FEATURE_DISABLED",
   "ENGINE_TOO_OLD",
+  "ROUTE_CONFLICT", "REVIEW_REQUIRED", "IDEMPOTENCY_CONFLICT", "RECEIPT_UNAVAILABLE",
   "ROUTE_TIMEOUT",
 ];
 
@@ -445,6 +496,47 @@ export function isRouteError(error: unknown, code?: RouteErrorCode): boolean {
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
+export interface WorkflowToolCall {
+  callId?: string;
+  alias: string;
+  action: string;
+  mode: "read" | "propose" | string;
+  durationMs?: number;
+  outcome: string;
+}
+
+export interface WorkflowWriteProposal {
+  proposalId: string;
+  action: string;
+  route?: string;
+  draft?: string;
+  subject?: string;
+  params: Record<string, unknown>;
+  preview?: unknown;
+  digest: string;
+  intentHash: string;
+  idempotencyKey: string;
+  expiresAt?: number;
+}
+
+export interface WorkflowStreamOptions extends RequestOptions<WorkflowStreamResult> {
+  workflow: string;
+  input?: Record<string, unknown>;
+  subject?: string;
+}
+
+export interface WorkflowStreamResult {
+  id: string;
+  workflow: string;
+  done: boolean;
+  answer: string;
+  sources: AiContextResult["sources"];
+  meta: AiContextResult["meta"];
+  usage: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
+  toolCalls?: WorkflowToolCall[];
+  proposals?: WorkflowWriteProposal[];
+}
+
 export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
   mediaUrl(key?: string | null): string;
   list<
@@ -473,6 +565,8 @@ export interface KlozonClient<TMap = ContentMap, TMeta = ContentMetaMap> {
   ): Promise<ApiResponse<ProjectedItem<T, undefined, TMap, TMeta, I> | null>>;
   search(query: string, options?: SearchOptions): Promise<ApiResponse<SearchResultItem[]>>;
   getAiContext(options: AiContextOptions): Promise<ApiResponse<AiContextResult>>;
+  chat(options: AiChatOptions): Promise<ApiResponse<AiChatResult>>;
+  workflowStream(options: WorkflowStreamOptions): Promise<ApiResponse<WorkflowStreamResult>>;
   /**
    * Runs a pre-registered named SQL view through `GET /api/v1/views/{name}`.
    * Reuses the same request pipeline as every other read: timeout, in-flight
@@ -562,6 +656,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
      * a submission when two identical payloads are sent at the same time.
      */
     dedupe: boolean;
+    privateRoute?: boolean;
   }
 
   /**
@@ -586,6 +681,7 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
       const res = await fetchFn(url, {
         ...extraInit,
         method: init.method,
+        ...(init.privateRoute ? {cache: "no-store" as const, redirect: "error" as const} : {}),
         headers: {
           Accept: "application/json",
           ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -741,6 +837,16 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
       return execute(url, { method: "GET", dedupe: true }, options);
     },
 
+    chat(options: AiChatOptions): Promise<ApiResponse<AiChatResult>> {
+      const url = buildUrl("/api/v1/ai/chat", {});
+      return execute<AiChatResult>(url, {
+        method: "POST",
+        dedupe: false,
+        privateRoute: true,
+        body: JSON.stringify({message: options.message, lang: options.lang, previous: options.previous}),
+      }, options);
+    },
+
     getAiContext(options: AiContextOptions): Promise<ApiResponse<AiContextResult>> {
       const url = buildUrl("/api/v1/ai/context", {});
       return execute<AiContextResult>(
@@ -777,8 +883,14 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
       const url = buildUrl(`/api/v1/views/${encodeURIComponent(name)}`, params);
       // Same pipeline as list/get: timeout, dedupe, headers, requestInitFactory and
       // per-caller fallback degradation. Never a raw fetch.
-      const res = await execute<TRow[]>(url, { method: "GET", dedupe: true }, options);
-      return res as ViewResponse<TRow>;
+      const res = await execute<TRow[]>(url, {
+        method: "GET",
+        dedupe: !options?.privateView,
+        privateRoute: options?.privateView,
+      }, options) as ViewResponse<TRow>;
+      if (options?.requireComplete && res.meta?.truncated)
+        throw new KlozonClientError("Named view result truncated", "VIEW_TRUNCATED");
+      return res;
     },
 
     intake(
@@ -822,6 +934,30 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
       }
       const url = buildUrl(`/api/v1/ext/${encodeURIComponent(id)}`, params);
       const isWrite = method !== "GET";
+      const writeHeaders: Record<string, string> = {};
+      if (options?.idempotencyKey !== undefined) {
+        if (!/^[!-~](?:[ -~]{0,126}[!-~])?$/.test(options.idempotencyKey))
+          throw new KlozonClientError("Invalid request key", "INVALID_QUERY");
+        writeHeaders["Idempotency-Key"] = options.idempotencyKey;
+      }
+      if (options?.dryRun) writeHeaders["Klz-Dry-Run"] = "true";
+      if (options?.confirm !== undefined) {
+        if (!options.confirm || options.dryRun)
+          throw new KlozonClientError("Invalid route confirmation", "INVALID_QUERY");
+        writeHeaders["Klz-Confirm"] = options.confirm;
+      }
+      if (options?.approveDigest !== undefined) {
+        if (!options.confirm || options.dryRun || !/^[a-f0-9]{64}$/.test(options.approveDigest))
+          throw new KlozonClientError("Invalid approval digest", "INVALID_QUERY");
+        writeHeaders["Klz-Approve-Digest"] = options.approveDigest;
+      }
+      if (!isWrite && Object.keys(writeHeaders).length)
+        throw new KlozonClientError("Write options require a write method", "INVALID_QUERY");
+      if (options?.subject !== undefined) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(options.subject))
+          throw new KlozonClientError("Invalid delegated subject", "INVALID_QUERY");
+        writeHeaders["Klz-Subject"] = options.subject;
+      }
       // `RouteMeta` narrows the generic envelope meta to the fields a route
       // actually reports; the wire shape is unchanged.
       return execute<TResult>(
@@ -829,11 +965,36 @@ export function createKlozonClient<TMap = ContentMap, TMeta = ContentMetaMap>(
         {
           method,
           // Reads may share one in-flight call; a write must never be dropped.
-          dedupe: !isWrite,
+          dedupe: !isWrite && !options?.subject,
+          privateRoute: isWrite || !!options?.subject,
           ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
         },
-        options,
+        { ...options, headers: { ...options?.headers, ...writeHeaders } },
       ) as Promise<RouteResponse<TResult>>;
+    },
+
+    workflowStream(
+      options: WorkflowStreamOptions,
+    ): Promise<ApiResponse<WorkflowStreamResult>> {
+      const headers: Record<string, string> = { ...options.headers };
+      if (options.subject !== undefined) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(options.subject))
+          throw new KlozonClientError("Invalid delegated subject", "INVALID_QUERY");
+        headers["Klz-Subject"] = options.subject;
+      }
+      return execute<WorkflowStreamResult>(
+        buildUrl("/api/v1/workflows/stream", {}),
+        {
+          method: "POST",
+          dedupe: false,
+          privateRoute: true,
+          body: JSON.stringify({
+            workflow: options.workflow,
+            ...(options.input !== undefined ? { input: options.input } : {}),
+          }),
+        },
+        { ...options, headers },
+      );
     },
   };
 }

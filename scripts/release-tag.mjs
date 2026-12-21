@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGES = ["core", "astro", "next", "nuxt", "svelte", "storefront"];
+const INDEPENDENT_PACKAGES = new Set(["ai-chat"]);
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
 
 function git(args, capture = false) {
@@ -35,17 +36,24 @@ function resolveNextVersion(current, target) {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const target = args.find((arg) => !arg.startsWith("-"));
+const pkgIdx = args.indexOf("--package");
+const singlePkg = pkgIdx >= 0 ? args[pkgIdx + 1] : null;
+if (singlePkg && !INDEPENDENT_PACKAGES.has(singlePkg)) {
+  console.error(`Unsupported independent package "${singlePkg}". Supported: ${[...INDEPENDENT_PACKAGES].join(", ")}`);
+  process.exit(1);
+}
+const target = args.find((arg, idx) => !arg.startsWith("-") && idx !== pkgIdx + 1);
 
 if (!target) {
-  console.error("Usage: pnpm release <patch|minor|major|X.Y.Z> [--dry-run]");
+  console.error("Usage: pnpm release <patch|minor|major|X.Y.Z> [--package ai-chat] [--dry-run]");
   process.exit(1);
 }
 
-const corePkgPath = resolve(ROOT, "packages/core/package.json");
-const currentVersion = JSON.parse(readFileSync(corePkgPath, "utf8")).version;
+const targetPackages = singlePkg ? [singlePkg] : PACKAGES;
+const basePkgPath = resolve(ROOT, `packages/${targetPackages[0]}/package.json`);
+const currentVersion = JSON.parse(readFileSync(basePkgPath, "utf8")).version;
 const nextVersion = resolveNextVersion(currentVersion, target);
-const tag = `v${nextVersion}`;
+const tag = singlePkg ? `${singlePkg}-v${nextVersion}` : `v${nextVersion}`;
 
 if (nextVersion === currentVersion) {
   console.error(`Version is already ${currentVersion}.`);
@@ -70,7 +78,7 @@ if (existingTag === tag) {
   process.exit(1);
 }
 
-const pkgFiles = PACKAGES.map((name) => `packages/${name}/package.json`);
+const pkgFiles = targetPackages.map((name) => `packages/${name}/package.json`);
 console.log(`Releasing ${currentVersion} -> ${nextVersion} (${tag})`);
 
 if (dryRun) {

@@ -1,0 +1,42 @@
+{
+  "name": "@klozon-ai/ai-chat",
+  "version": "1.0.0",
+  "description": "Dependency-free Klozon AI chat widget and protocol client (ESM + standalone IIFE script)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./ai-chat.min.js": "./dist/ai-chat.min.js",
+    "./klozon-chat.js": "./dist/klozon-chat.js",
+    "./integrity.json": "./dist/integrity.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klozon-ai/klozon-sdk.git",
+    "directory": "packages/ai-chat"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

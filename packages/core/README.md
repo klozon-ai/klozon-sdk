@@ -170,3 +170,50 @@ Use createArtifactReader only on a trusted server. Supply a token callback for a
 ### Service discovery
 
 On a trusted server use verifySiteService(origin, {site, name, version, digest}) to compare an independent service against a trusted protocol 1 pin. The origin is an operator-controlled HTTPS origin or loopback HTTP. This probe does not send an Agent token, follow redirects or grant permissions. It verifies the service receipt, never an external business outcome.
+
+### Reviewed writes on the server
+
+Check engine features routeWrites and moduleRoutes at version 1. Keep the scoped Agent token, pending request and confirmation in server-only storage. For an augmented RouteMap, use the route's declared method and body. Supply RoutePreview as the result type when requesting a preview.
+
+```ts
+import type { RoutePreview } from "@klozon-ai/core";
+
+const body = { recordId: "r7", version: 1 };
+const options = { method: "POST" as const, body, idempotencyKey: "advance-r7-v1" };
+const preview = await client.route<"crmAdvance", typeof body, RoutePreview>(
+  "crmAdvance", { ...options, dryRun: true }
+);
+// After an authorized reviewer checks the pending intent, reuse the stored options.
+const confirm = preview.data?.confirm;
+if (!confirm) throw new Error("Missing review credential");
+const result = await client.route("crmAdvance", { ...options, confirm });
+```
+
+On lost responses retry the identical confirmed call. A replay has meta.replayed set to true. Handle REVIEW_REQUIRED, ROUTE_CONFLICT and IDEMPOTENCY_CONFLICT explicitly. Never retry a changed intent with the original key. Only a configured proxy may set subject from a verified local session. Do not pass incoming browser headers through to the engine.
+
+For an independent approval route, the server may receive difference and approvalDigest in its RoutePreview result. Have a separately authorized reviewer inspect those values and send the same body, idempotencyKey, confirm and approveDigest. The original requester then confirms the same intent. Array inputs are provided as JSON body arrays, with item types from the exported RouteMap. Treat automatic actions as server-only calls bound to a configured Agent identity.
+
+### Selected module views
+
+Call a site-selected, restricted view with its fixed name and named parameters. For a server-side Agent request, set privateView to disable caching and redirects, and requireComplete when a truncated result would be invalid.
+
+```ts
+const rows = await client.view<{ id: string; version: number }>("sample_get", {
+  site: "demo",
+  params: { value: "sample" },
+  privateView: true,
+  requireComplete: true,
+});
+```
+
+The engine checks view:read, the selected action permission, the role and site scope, and the declared capability. Keep Agent tokens in server-only configuration. The site must explicitly select the action from module inspect.
+
+### Official module facts and compatibility
+
+Use the site-selected view names and generated route contracts. Existing anonymous estimation actions keep their original input and output. A newly adopted persisted query uses the site's selected action permission and a server-held Agent credential. For example, revenue_incomeByCurrency returns exact minor-unit decimal strings; preserve the strings or use BigInt when performing integer arithmetic. Use privateView and requireComplete for restricted reports. Query registration and source watermark views distinguish an absent source from a registered empty source.
+
+Retries of the same confirmed write retain the original request key and confirmation. External delivery and budget recommendations remain workflow responsibilities.
+
+### Site-bound basic chat
+
+A headless site with explicit ai.chat configuration and enabled capability can answer without a support module. Use client.chat({message, lang}) for JSON. The endpoint is site-bound, so callers do not pass a site or knowledge scope. For streaming, POST the same body with Accept: text/event-stream. Events are status, sources, delta, done or error; interrupted output must not be treated as a completed answer. Original getAiContext request and result types remain independent; explicitly bind ai.context.capability on the server when migrating a site.
