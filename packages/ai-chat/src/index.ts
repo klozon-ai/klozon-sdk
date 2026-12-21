@@ -17,3 +17,4 @@ export type {
   ChatUsage,
   ResolvedChatSelection,
 } from "./types.js";
+export { legacyChatResponse } from "./legacy.js";

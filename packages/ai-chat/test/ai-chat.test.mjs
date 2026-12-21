@@ -162,3 +162,17 @@ test("build artifacts (ESM, DTS, IIFE, legacy) match integrity manifest", () => 
     assert.equal(`sha384-${createHash("sha384").update(buf).digest("base64")}`, meta.sri);
   }
 });
+
+test("2.1 stream maps titles, filters links and never exposes workflow internals", async () => {
+  const { legacyChatResponse, readSSEStream } = await import("../dist/index.js");
+  const stream = text => new Response(text, { headers: { "Content-Type": "text/event-stream" } });
+  const data = 'event: sources\ndata: {"sources":[{"href":"/p","title":"Page"},{"href":"//outside"}]}\n\n' +
+    'event: delta\ndata: "answer"\n\nevent: proposals\ndata: ["private"]\n\n';
+  const events = [];
+  await readSSEStream(legacyChatResponse(stream(data + 'event: done\ndata: {"id":"123","toolCalls":["private"]}\n\n'), false),
+    (event, value) => events.push([event, value]));
+  assert.deepEqual(events, [["sources", { sources: [{ name: "Page", href: "/p" }], workflow: false }],
+    ["delta", "answer"], ["done", { id: "123" }]]);
+  await assert.rejects(readSSEStream(legacyChatResponse(stream(data), true), () => {}), /UNAVAILABLE/);
+  assert.equal(legacyChatResponse(new Response(null, { status: 403 }), true).status, 403);
+});

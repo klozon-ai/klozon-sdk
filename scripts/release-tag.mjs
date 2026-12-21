@@ -38,11 +38,11 @@ const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const pkgIdx = args.indexOf("--package");
 const singlePkg = pkgIdx >= 0 ? args[pkgIdx + 1] : null;
-if (singlePkg && !INDEPENDENT_PACKAGES.has(singlePkg)) {
+if (pkgIdx >= 0 && !INDEPENDENT_PACKAGES.has(singlePkg)) {
   console.error(`Unsupported independent package "${singlePkg}". Supported: ${[...INDEPENDENT_PACKAGES].join(", ")}`);
   process.exit(1);
 }
-const target = args.find((arg, idx) => !arg.startsWith("-") && idx !== pkgIdx + 1);
+const target = args.find((arg, idx) => !arg.startsWith("-") && (pkgIdx < 0 || idx !== pkgIdx + 1));
 
 if (!target) {
   console.error("Usage: pnpm release <patch|minor|major|X.Y.Z> [--package ai-chat] [--dry-run]");

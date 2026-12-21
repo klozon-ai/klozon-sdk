@@ -84,6 +84,7 @@ export function sanitizeSources(sources: unknown): ChatSource[] {
 export async function readSSEStream(
   response: Response,
   onEvent: (event: string, data: unknown) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream")) {
     throw new Error(String(response.status || "STREAM_ERROR"));
@@ -92,6 +93,8 @@ export async function readSSEStream(
     throw new Error("EMPTY_STREAM");
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener("abort", cancel, { once: true });
   let buffer = "";
   try {
     while (true) {
@@ -115,6 +118,8 @@ export async function readSSEStream(
       }
     }
   } finally {
+    signal?.removeEventListener("abort", cancel);
+    cancel();
     reader.releaseLock();
   }
 }

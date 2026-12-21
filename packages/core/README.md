@@ -217,3 +217,5 @@ Retries of the same confirmed write retain the original request key and confirma
 ### Site-bound basic chat
 
 A headless site with explicit ai.chat configuration and enabled capability can answer without a support module. Use client.chat({message, lang}) for JSON. The endpoint is site-bound, so callers do not pass a site or knowledge scope. For streaming, POST the same body with Accept: text/event-stream. Events are status, sources, delta, done or error; interrupted output must not be treated as a completed answer. Original getAiContext request and result types remain independent; explicitly bind ai.context.capability on the server when migrating a site.
+
+The server filters imported knowledge by enabled file source ID before ranking results for search, getAiContext and chat. A disabled source can therefore disappear from results before archival. Clients should use the sources returned for the current request and handle an empty list.
