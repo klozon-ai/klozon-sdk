@@ -6,9 +6,15 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  CompositeChatStorage,
   createChat,
+  createChatStorage,
+  createPollingSubscriber,
   ensureChatElement,
+  isSafeMarkdownHref,
+  parseMarkdownBlocks,
   resolveChatMode,
+  resolveErrorMessage,
   sanitizeSources,
   sendChatMessage,
   validateEndpoint,
@@ -175,4 +181,148 @@ test("2.1 stream maps titles, filters links and never exposes workflow internals
     ["delta", "answer"], ["done", { id: "123" }]]);
   await assert.rejects(readSSEStream(legacyChatResponse(stream(data), true), () => {}), /UNAVAILABLE/);
   assert.equal(legacyChatResponse(new Response(null, { status: 403 }), true).status, 403);
+});
+
+test("streaming Markdown parser handles headings, lists, tables, unclosed fences, and safe links", () => {
+  const md = [
+    "## Setup Guide",
+    "",
+    "- Install `klz`",
+    "- Run **dev** server",
+    "",
+    "| Mode | Default |",
+    "| --- | --- |",
+    "| local | on |",
+    "",
+    "```bash",
+    "klz dev",
+  ].join("\n");
+
+  const blocks = parseMarkdownBlocks(md);
+  assert.equal(blocks[0].type, "heading");
+  assert.equal(blocks[1].type, "list");
+  assert.equal(blocks[2].type, "table");
+  assert.equal(blocks[3].type, "code");
+  assert.equal(blocks[3].lang, "bash");
+  assert.equal(blocks[3].code, "klz dev");
+
+  assert.equal(isSafeMarkdownHref("https://klozon.ai"), true);
+  assert.equal(isSafeMarkdownHref("/docs/guide"), true);
+  assert.equal(isSafeMarkdownHref("javascript:alert(1)"), false);
+  assert.equal(isSafeMarkdownHref("//evil.example"), false);
+});
+
+test("storage stays local-first by default and only calls remote retention when enabled", async () => {
+  const memory = [];
+  const customLocal = {
+    load: () => [...memory],
+    save: (turns) => {
+      memory.splice(0, memory.length, ...turns);
+    },
+    clear: () => {
+      memory.length = 0;
+    },
+  };
+
+  let remoteCalls = 0;
+  const localOnly = createChatStorage({
+    storage: customLocal,
+    storageKey: "test:local",
+    fetch: async () => {
+      remoteCalls++;
+      return Response.json({ ok: true, data: {} });
+    },
+  });
+
+  const sampleTurn = {
+    id: "t1",
+    prompt: "Hello",
+    reply: "Hi!",
+    sources: [],
+    receiptId: "r1",
+    createdAt: 1,
+  };
+  await localOnly.save([sampleTurn]);
+  await localOnly.recordTurn?.(sampleTurn);
+  assert.equal(remoteCalls, 0);
+  assert.equal((await localOnly.load()).length, 1);
+
+  const actions = [];
+  const withRetention = createChatStorage({
+    storage: customLocal,
+    storageKey: "test:retention",
+    retention: { enabled: true, endpoint: "/api/v1/support/session" },
+    fetch: async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      actions.push(body.action);
+      if (body.action === "sessionOpen") {
+        return Response.json({ ok: true, data: { session_id: "sess_1" } });
+      }
+      return Response.json({ ok: true, data: { turns: [sampleTurn] } });
+    },
+  });
+
+  assert.ok(withRetention instanceof CompositeChatStorage);
+  await withRetention.recordTurn?.(sampleTurn);
+  assert.deepEqual(actions, ["sessionOpen", "messageRecord"]);
+
+  await withRetention.clear();
+  // Clearing client history drops local session pointer without calling admin-reviewed sessionPurge.
+  assert.deepEqual(actions, ["sessionOpen", "messageRecord"]);
+  assert.equal(memory.length, 0);
+});
+
+test("errorMessages and custom headers/credentials are configurable", async () => {
+  assert.equal(resolveErrorMessage("429", "zh"), "请求过多，请稍后再试。");
+  assert.equal(resolveErrorMessage("429", "zh", { "429": "限流中" }), "限流中");
+  assert.equal(resolveErrorMessage("503", "en", { default: "Service paused" }), "Service paused");
+  assert.equal(
+    resolveErrorMessage("NETWORK", "zh", (code, lang) => `${lang}:${code}`),
+    "zh:NETWORK",
+  );
+
+  let capturedInit;
+  await sendChatMessage({
+    endpoint: "/api/v1/ai/chat",
+    message: "Ping",
+    headers: { "X-Tenant": "acme" },
+    credentials: "same-origin",
+    fetch: async (_url, init) => {
+      capturedInit = init;
+      return Response.json({
+        ok: true,
+        data: { id: "c1", done: true, answer: "Pong", sources: [] },
+      });
+    },
+  });
+  assert.equal(capturedInit.credentials, "same-origin");
+  assert.equal(capturedInit.headers["X-Tenant"], "acme");
+});
+
+test("createPollingSubscriber deduplicates incoming agent replies and cleans up on unsubscribe", async () => {
+  const received = [];
+  let calls = 0;
+  const subscriber = createPollingSubscriber({
+    immediate: true,
+    intervalMs: 1000,
+    poll: async () => {
+      calls++;
+      return [
+        { id: "m1", sender: "agent", author: "Alice", content: "Hello, how can I help?" },
+        { id: "m1", sender: "agent", author: "Alice", content: "Hello, how can I help?" },
+      ];
+    },
+  });
+
+  const stop = subscriber({
+    push: (msg) => received.push(msg),
+    setOnline: () => {},
+    setSubtitle: () => {},
+  });
+
+  await new Promise((r) => setTimeout(r, 20));
+  stop?.();
+  assert.equal(calls, 1);
+  assert.equal(received.length, 1);
+  assert.equal(received[0].author, "Alice");
 });

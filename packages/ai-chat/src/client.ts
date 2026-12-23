@@ -1,7 +1,9 @@
 import type {
+  ChatIncomingMessage,
   ChatModeCapabilities,
   ChatResponse,
   ChatSource,
+  ChatSubscriber,
   ResolvedChatSelection,
 } from "./types.js";
 
@@ -131,6 +133,8 @@ export interface SendMessageParams {
   message: string;
   lang?: string;
   previous?: string;
+  headers?: Record<string, string>;
+  credentials?: RequestCredentials;
   signal?: AbortSignal;
   fetch?: typeof globalThis.fetch;
   onStatus?: (status: string) => void;
@@ -161,12 +165,13 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
 
   const response = await fetchFn(endpoint, {
     method: "POST",
-    credentials: "omit",
+    credentials: params.credentials ?? "omit",
     cache: "no-store",
     signal: params.signal,
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream, application/json",
+      ...(params.headers || {}),
     },
     body: JSON.stringify(body),
   });
@@ -220,5 +225,53 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
     answer,
     sources,
     usage: data.usage as ChatResponse["usage"] | undefined,
+  };
+}
+
+export interface PollingSubscriberOptions {
+  /** Async fetcher returning incoming messages (e.g. human agent replies from klz or custom backend). */
+  poll: (signal: AbortSignal) => Promise<ChatIncomingMessage[]>;
+  /** Poll interval in milliseconds. Defaults to 4000ms. */
+  intervalMs?: number;
+  /** Whether to run an immediate poll on mount. Defaults to false. */
+  immediate?: boolean;
+}
+
+/** Creates a framework-free polling subscriber with automatic ID deduplication and cleanup. */
+export function createPollingSubscriber(options: PollingSubscriberOptions): ChatSubscriber {
+  const intervalMs = Math.max(1000, options.intervalMs ?? 4000);
+  return ({ push }) => {
+    const seen = new Set<string>();
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let running = false;
+
+    const tick = async () => {
+      if (running || controller.signal.aborted) return;
+      running = true;
+      try {
+        const list = await options.poll(controller.signal);
+        if (controller.signal.aborted || !Array.isArray(list)) return;
+        for (const msg of list) {
+          if (!msg?.content) continue;
+          const key = msg.id || `${msg.sender || "agent"}:${msg.createdAt || ""}:${msg.content}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          push(msg);
+        }
+      } catch {
+        // Ignore transient network errors and retry on next interval.
+      } finally {
+        running = false;
+      }
+    };
+
+    if (options.immediate) void tick();
+    timer = setInterval(() => void tick(), intervalMs);
+
+    return () => {
+      controller.abort();
+      if (timer !== null) clearInterval(timer);
+    };
   };
 }
