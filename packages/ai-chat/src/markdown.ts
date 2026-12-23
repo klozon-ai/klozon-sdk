@@ -1,3 +1,5 @@
+import type { ChatSource } from "./types.js";
+
 export type MarkdownBlock =
   | { type: "heading"; level: number; text: string }
   | { type: "code"; lang: string; code: string }
@@ -13,7 +15,7 @@ const HR_RE = /^(?:\*{3,}|-{3,}|_{3,})\s*$/;
 const UL_RE = /^[-*+]\s+(.+)$/;
 const OL_RE = /^\d+\.\s+(.+)$/;
 const TABLE_SEP_RE = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/;
-const INLINE_RE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE_RE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\s]+\)|\[\d+\])/g;
 
 export function isSafeMarkdownHref(href: string): boolean {
   return /^(?:https?:\/\/|mailto:|\/(?!\/))/i.test(href);
@@ -133,7 +135,7 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
   return blocks;
 }
 
-function appendInlineNodes(doc: Document, parent: Node, text: string): void {
+function appendInlineNodes(doc: Document, parent: Node, text: string, sources?: ChatSource[]): void {
   const parts = text.split(INLINE_RE);
   for (const part of parts) {
     if (!part) continue;
@@ -145,19 +147,19 @@ function appendInlineNodes(doc: Document, parent: Node, text: string): void {
     }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       const strong = doc.createElement("strong");
-      appendInlineNodes(doc, strong, part.slice(2, -2));
+      appendInlineNodes(doc, strong, part.slice(2, -2), sources);
       parent.appendChild(strong);
       continue;
     }
     if (part.startsWith("~~") && part.endsWith("~~") && part.length > 4) {
       const del = doc.createElement("del");
-      appendInlineNodes(doc, del, part.slice(2, -2));
+      appendInlineNodes(doc, del, part.slice(2, -2), sources);
       parent.appendChild(del);
       continue;
     }
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
       const em = doc.createElement("em");
-      appendInlineNodes(doc, em, part.slice(1, -1));
+      appendInlineNodes(doc, em, part.slice(1, -1), sources);
       parent.appendChild(em);
       continue;
     }
@@ -175,22 +177,40 @@ function appendInlineNodes(doc: Document, parent: Node, text: string): void {
         continue;
       }
     }
+    if (part.startsWith("[") && part.endsWith("]") && sources && sources.length > 0) {
+      const citeMatch = part.match(/^\[(\d+)\]$/);
+      if (citeMatch) {
+        const num = Number(citeMatch[1]);
+        const src = num >= 1 ? sources[num - 1] : undefined;
+        if (src?.href && isSafeMarkdownHref(src.href)) {
+          const a = doc.createElement("a");
+          a.className = "md-cite";
+          a.href = src.href;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.title = src.name || src.title || src.href;
+          a.textContent = String(num);
+          parent.appendChild(a);
+          continue;
+        }
+      }
+    }
     parent.appendChild(doc.createTextNode(part));
   }
 }
 
-function appendLines(doc: Document, parent: Node, lines: string[]): void {
+function appendLines(doc: Document, parent: Node, lines: string[], sources?: ChatSource[]): void {
   lines.forEach((line, idx) => {
     if (idx > 0) parent.appendChild(doc.createElement("br"));
-    appendInlineNodes(doc, parent, line);
+    appendInlineNodes(doc, parent, line, sources);
   });
 }
 
-function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string): Node {
+function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string, sources?: ChatSource[]): Node {
   switch (block.type) {
     case "heading": {
       const el = doc.createElement(block.level <= 2 ? "h3" : "h4");
-      appendInlineNodes(doc, el, block.text);
+      appendInlineNodes(doc, el, block.text, sources);
       return el;
     }
     case "code": {
@@ -229,14 +249,14 @@ function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string)
       return doc.createElement("hr");
     case "blockquote": {
       const bq = doc.createElement("blockquote");
-      appendLines(doc, bq, block.lines);
+      appendLines(doc, bq, block.lines, sources);
       return bq;
     }
     case "list": {
       const list = doc.createElement(block.ordered ? "ol" : "ul");
       for (const item of block.items) {
         const li = doc.createElement("li");
-        appendInlineNodes(doc, li, item);
+        appendInlineNodes(doc, li, item, sources);
         list.appendChild(li);
       }
       return list;
@@ -249,7 +269,7 @@ function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string)
       const headRow = doc.createElement("tr");
       for (const h of block.headers) {
         const th = doc.createElement("th");
-        appendInlineNodes(doc, th, h);
+        appendInlineNodes(doc, th, h, sources);
         headRow.appendChild(th);
       }
       thead.appendChild(headRow);
@@ -260,7 +280,7 @@ function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string)
         const tr = doc.createElement("tr");
         block.headers.forEach((_, idx) => {
           const td = doc.createElement("td");
-          appendInlineNodes(doc, td, row[idx] ?? "");
+          appendInlineNodes(doc, td, row[idx] ?? "", sources);
           tr.appendChild(td);
         });
         tbody.appendChild(tr);
@@ -271,7 +291,7 @@ function renderBlockNode(doc: Document, block: MarkdownBlock, copyLabel: string)
     }
     case "paragraph": {
       const p = doc.createElement("p");
-      appendLines(doc, p, block.lines);
+      appendLines(doc, p, block.lines, sources);
       return p;
     }
   }
@@ -283,11 +303,12 @@ export function renderMarkdownToFragment(
   source: string,
   streaming = false,
   copyLabel = "Copy",
+  sources?: ChatSource[],
 ): DocumentFragment {
   const frag = doc.createDocumentFragment();
   const blocks = parseMarkdownBlocks(source);
   for (const block of blocks) {
-    frag.appendChild(renderBlockNode(doc, block, copyLabel));
+    frag.appendChild(renderBlockNode(doc, block, copyLabel, sources));
   }
   if (streaming) {
     const caret = doc.createElement("span");

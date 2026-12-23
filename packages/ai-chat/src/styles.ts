@@ -138,6 +138,8 @@ article{display:flex;flex-direction:column}
 .md blockquote{border-left:2px solid var(--accent);padding-left:12px;color:var(--muted);font-size:14px}
 .md hr{border:0;border-top:1px solid var(--line)}
 .md a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.md a.md-cite{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin:0 2px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;line-height:1;text-decoration:none;vertical-align:1px;transition:background .14s ease,color .14s ease}
+.md a.md-cite:hover{background:var(--accent);color:var(--accent-ink)}
 .md .md-table{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
 .md table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 .md th,.md td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -147,8 +149,9 @@ article{display:flex;flex-direction:column}
 @keyframes klozon-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .links:empty{display:none}
-.links a{font-size:12px;color:var(--muted);text-decoration:none;padding:3px 9px;border-radius:7px;background:var(--tint);transition:color .14s ease}
+.links a{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);text-decoration:none;padding:3px 9px;border-radius:7px;background:var(--tint);transition:color .14s ease}
 .links a:hover{color:var(--accent)}
+.links .link-idx{display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:10px;font-weight:600;line-height:1}
 .meta-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;margin-top:10px;font-size:12px;color:var(--muted)}
 .meta-bar:empty{display:none}
 .action-btn,.meta-bar summary{display:inline-flex;align-items:center;gap:4px;height:20px;line-height:1;font-size:12px;color:var(--muted);cursor:pointer;list-style:none}

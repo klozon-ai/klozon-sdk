@@ -475,15 +475,20 @@ function mountIntoElement(host: HTMLElement, options: ChatOptions): ChatInstance
 
   const renderSources = (container: HTMLElement, sources: ChatTurn["sources"]) => {
     container.replaceChildren();
-    for (const src of sources) {
-      if (!src.href) continue;
+    sources.forEach((src, index) => {
+      if (!src.href) return;
       const a = doc.createElement("a");
       a.href = src.href;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      a.textContent = src.name || src.title || src.href;
+      const idx = doc.createElement("span");
+      idx.className = "link-idx";
+      idx.textContent = String(index + 1);
+      const labelEl = doc.createElement("span");
+      labelEl.textContent = src.name || src.title || src.href;
+      a.append(idx, labelEl);
       container.appendChild(a);
-    }
+    });
   };
 
   const renderMetaBar = (container: HTMLElement, turn: ChatTurn, isLast: boolean) => {
@@ -687,7 +692,7 @@ function mountIntoElement(host: HTMLElement, options: ChatOptions): ChatInstance
     if (streaming && !turn.reply) {
       mdEl.appendChild(createTypingIndicator(doc, t("正在思考…", "Thinking…")));
     } else {
-      mdEl.appendChild(renderMarkdownToFragment(doc, turn.reply, streaming, codeCopyLabel));
+      mdEl.appendChild(renderMarkdownToFragment(doc, turn.reply, streaming, codeCopyLabel, turn.sources));
     }
 
     const linksEl = doc.createElement("div");
@@ -783,12 +788,15 @@ function mountIntoElement(host: HTMLElement, options: ChatOptions): ChatInstance
           if (destroyed) return;
           draftTurn.sources = sources;
           renderSources(dom.linksEl, sources);
+          if (streamed) {
+            dom.mdEl.replaceChildren(renderMarkdownToFragment(doc, streamed, true, codeCopyLabel, sources));
+          }
         },
         onDelta: (chunk) => {
           if (destroyed) return;
           streamed += chunk;
           draftTurn.reply = streamed;
-          dom.mdEl.replaceChildren(renderMarkdownToFragment(doc, streamed, true, codeCopyLabel));
+          dom.mdEl.replaceChildren(renderMarkdownToFragment(doc, streamed, true, codeCopyLabel, draftTurn.sources));
           scrollToBottom();
         },
       });
@@ -816,7 +824,7 @@ function mountIntoElement(host: HTMLElement, options: ChatOptions): ChatInstance
       const finalText = streamed ? `${streamed}\n\n${note}` : note;
       draftTurn.reply = finalText;
       draftTurn.failed = true;
-      dom.mdEl.replaceChildren(renderMarkdownToFragment(doc, finalText, false, codeCopyLabel));
+      dom.mdEl.replaceChildren(renderMarkdownToFragment(doc, finalText, false, codeCopyLabel, draftTurn.sources));
       renderMetaBar(dom.metaBar, draftTurn, true);
       options.onError?.(code);
       emitEvent("error", { code, message: note });
