@@ -2,15 +2,16 @@
 # Publish @klozon-ai/* packages to npm in dependency order.
 #
 # Prerequisites (check before running; this script does not publish blindly):
-#   1. `npm login` — the current machine is NOT authenticated.
+#   1. `npm login` with access to the package scope.
 #      Your account must have publish rights for the @klozon-ai scope.
-#   2. All package versions in packages/*/package.json match the SDK version
-#      pinned in the engine's template.yaml and remote/types.go (currently 1.0.0).
+#   2. The six SDK package versions must match the current release plan.
+#      ai-chat is independently versioned.
 #   3. `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck`, `pnpm test` are green.
 #
 # Usage:
 #   ./scripts/publish.sh --dry-run   # verify tarballs, publish nothing
-#   ./scripts/publish.sh             # actually publish (irreversible)
+#   ./scripts/publish.sh --dry-run --sealed /absolute/path/to/dist
+#   ./scripts/publish.sh             # standalone six-package release only
 #
 # npm versions are immutable: never republish a version with different bytes.
 set -euo pipefail
@@ -18,6 +19,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# The coordinated audit consumes the exact frozen archives, including ai-chat.
+if [[ "${1:-}" == "--dry-run" && "${2:-}" == "--sealed" && $# == 3 ]]; then
+  exec python3 -B scripts/check-sealed.py "$3"
+fi
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--dry-run" ) ]]; then
+  echo "Usage: scripts/publish.sh [--dry-run [--sealed ABSOLUTE_DIR]]" >&2
+  exit 2
+fi
 DRY_RUN=0
 if [[ "${1:-}" == "--dry-run" ]]; then
   DRY_RUN=1
@@ -32,7 +41,7 @@ if [[ $DRY_RUN -eq 0 ]]; then
   echo "npm identity: $(npm whoami)"
 fi
 
-for pkg in core astro next nuxt svelte ai-chat; do
+for pkg in core astro next nuxt svelte storefront ai-chat; do
   version="$(python3 -c "import json;print(json.load(open('packages/$pkg/package.json'))['version'])")"
   echo "  @klozon-ai/$pkg@$version"
 done
@@ -82,6 +91,4 @@ for pkg in "${PKGS[@]}"; do
   echo "verified @klozon-ai/$pkg@$published"
 done
 
-echo "SDK packages published. Next: publish the starter (see docs/starter-publishing.md),"
-echo "then update starters/registry/starters.json with the new tarball digest and"
-echo "copy it to the klozon-releases repository root."
+echo "The six SDK packages are verified. Check the independent ai-chat version before proceeding."

@@ -225,3 +225,9 @@ You can also run a package's `typecheck`, `test`, or `build` script from its dir
 The core SDK exposes a separate server-side client for run history, reports and measured outcomes. See [workflow observations](packages/core/README.md#workflow-observations). Supply a dedicated scoped Agent credential per role.
 
 For server-side comparisons across independent sites, use [createWorkflowFleet](packages/core/README.md#read-only-multi-site-reports). Each site supplies its own credential and returns its own report or error.
+
+## Coordinated release checks
+
+Use the frozen distribution directory for a coordinated Klozon release. Run `bash scripts/publish.sh --dry-run --sealed /absolute/path/to/dist` to verify all seven archives without network access. Use `python3 -B scripts/check-sealed.py /absolute/path/to/dist --registry availability` to detect conflicts with existing npm versions. The independent ai-chat version is required even though the standalone SDK publishing path handles only six packages.
+
+After separate release approval, publish the exact verified npm archives in dependency order, including ai-chat. Do not rebuild the archives or use the standalone source publishing path for a coordinated release. Run the same check with `--registry published` before promoting the starter. A missing package or a different integrity digest blocks promotion.
