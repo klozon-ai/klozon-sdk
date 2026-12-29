@@ -10,7 +10,8 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("core", "astro", "next", "nuxt", "svelte", "storefront", "ai-chat")
+GROUPS = json.loads((ROOT / "scripts/sdk-packages.json").read_text())
+PACKAGES = tuple(GROUPS["coordinated"] + GROUPS["independent"])
 
 
 def require(ok, reason):
@@ -19,6 +20,11 @@ def require(ok, reason):
 
 
 def check(directory, registry=None):
+    require(len(PACKAGES)==len(set(PACKAGES)) and PACKAGES[0]=="core" and "ai-chat" in PACKAGES,
+            "invalid release order or missing ai-chat")
+    available = {f.parent.name for f in (ROOT/"packages").glob("*/package.json")
+                 if not json.loads(f.read_text()).get("private", False)}
+    require(set(PACKAGES)==available, "unlisted SDK workspace package")
     manifest = json.loads((directory / "release-manifest.json").read_bytes())
     versions = manifest["plan"]["sdk"]
     require(set(versions) == {"@klozon-ai/" + name for name in PACKAGES}, "SDK inventory drift")
@@ -50,6 +56,7 @@ def check(directory, registry=None):
                 with urlopen(f"https://registry.npmjs.org/@klozon-ai%2F{name}/{version}", timeout=30) as response:
                     published = json.load(response)
             except HTTPError as err:
+                err.close()
                 if err.code != 404:
                     raise
                 missing.append(key)
@@ -62,6 +69,7 @@ def check(directory, registry=None):
         print(f"{key}@{version} {status}")
     if registry == "published":
         require(not missing, "unpublished SDK packages: " + ", ".join(missing))
+    return missing
 
 
 if __name__ == "__main__":

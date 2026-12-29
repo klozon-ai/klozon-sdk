@@ -6,8 +6,9 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PACKAGES = ["core", "astro", "next", "nuxt", "svelte", "storefront"];
-const INDEPENDENT_PACKAGES = new Set(["ai-chat"]);
+const inventory = JSON.parse(readFileSync(resolve(ROOT,"scripts/sdk-packages.json"),"utf8"));
+const PACKAGES = inventory.coordinated;
+const INDEPENDENT_PACKAGES = new Set(inventory.independent);
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
 
 function git(args, capture = false) {

@@ -1,0 +1,4 @@
+{
+  "coordinated": ["core", "astro", "next", "nuxt", "svelte", "storefront"],
+  "independent": ["ai-chat"]
+}

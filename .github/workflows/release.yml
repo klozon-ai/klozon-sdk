@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+      - "ai-chat-v*"
 
 permissions:
   contents: write
@@ -17,57 +18,18 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 12.16.1
+          version: 10.28.2
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
-      - name: Verify tag matches package version
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          EXPECTED="${TAG#v}"
-          for pkg in core astro next nuxt svelte storefront; do
-            actual="$(node -p "require('./packages/$pkg/package.json').version")"
-            if [ "$actual" != "$EXPECTED" ]; then
-              echo "Version mismatch in packages/$pkg/package.json: expected $EXPECTED, got $actual" >&2
-              exit 1
-            fi
-          done
-
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Build core SDK
-        run: pnpm --filter @klozon-ai/core build
-
-      - name: Build packages
-        run: pnpm build
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Test
-        run: pnpm test
-
-      - name: Pack tarballs
-        run: |
-          mkdir -p release-assets
-          for pkg in core astro next nuxt svelte storefront; do
-            pnpm --dir "packages/$pkg" pack --pack-destination "$GITHUB_WORKSPACE/release-assets"
-          done
-
-          # Verify workspace:* is rewritten to a concrete version in packed tarballs.
-          astro_dep="$(tar -xOf release-assets/klozon-ai-astro-*.tgz package/package.json \
-            | node -e "const pkg = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(pkg.dependencies['@klozon-ai/core']);")"
-          if [ "$astro_dep" = "workspace:*" ]; then
-            echo "ERROR: workspace:* protocol leaked into packed tarball" >&2
-            exit 1
-          fi
-
-          (cd release-assets && sha256sum *.tgz > SHA256SUMS.txt)
-          ls -la release-assets
+      - name: Build, test and verify the shared SDK inventory
+        run: python3 -B scripts/release-assets.py --tag "$GITHUB_REF_NAME" --out release-assets
 
       - name: Create GitHub Release
         env:

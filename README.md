@@ -228,6 +228,10 @@ For server-side comparisons across independent sites, use [createWorkflowFleet](
 
 ## Coordinated release checks
 
-Use the frozen distribution directory for a coordinated Klozon release. Run `bash scripts/publish.sh --dry-run --sealed /absolute/path/to/dist` to verify all seven archives without network access. Use `python3 -B scripts/check-sealed.py /absolute/path/to/dist --registry availability` to detect conflicts with existing npm versions. The independent ai-chat version is required even though the standalone SDK publishing path handles only six packages.
+The six framework and core packages share a version. The chat package keeps its own version. Both groups are listed in `scripts/sdk-packages.json`. A coordinated release includes all seven SDK archives. An independent ai-chat GitHub tag only bundles the chat SDK.
 
-After separate release approval, publish the exact verified npm archives in dependency order, including ai-chat. Do not rebuild the archives or use the standalone source publishing path for a coordinated release. Run the same check with `--registry published` before promoting the starter. A missing package or a different integrity digest blocks promotion.
+Use `bash scripts/publish.sh --dry-run` for a local build and offline package check. For release review run `bash scripts/publish.sh --dry-run --sealed /absolute/path/to/dist`. It checks the exact archives and prints the manifest SHA-256. Use `python3 -B scripts/check-sealed.py /absolute/path/to/dist --registry availability` to detect conflicts before an approved release.
+
+Only after separate publication approval, use the same archive directory and its reviewed digest with `bash scripts/publish.sh --publish-sealed /absolute/path/to/dist --confirm <manifest-sha256>`. No-argument invocation is disabled. All seven registry states are checked before the first write. Identical versions are skipped. A conflicting immutable version blocks the release. If interrupted, inspect npm state before resuming. Do not retry uncertain writes automatically. Complete the readback for all seven packages before promoting the starter.
+
+Run `python3 -B scripts/test-publish.py` for offline regression tests of missing chat packages, idempotence, order, conflicts and digest validation. This uses synthetic archives and an in-memory registry.
