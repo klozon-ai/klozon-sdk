@@ -326,3 +326,21 @@ test("createPollingSubscriber deduplicates incoming agent replies and cleans up 
   assert.equal(received.length, 1);
   assert.equal(received[0].author, "Alice");
 });
+
+test("chat requires a complete terminal event matching the request, including across chunks",async()=>{
+  const {sendChatMessage,legacyChatResponse,readSSEStream}=await import("../dist/index.js");
+  for(const [end,text,valid] of [[{},'ok',false],[{id:'other'},'ok',false],[{id:'abc'},'  ',false],[null,'partial',false],[{id:'abc'},'ok',true]]){
+    const frame=(name,value)=>'event: '+name+'\r\ndata: '+JSON.stringify(value)+'\r\n\r\n';
+    const raw=frame('sources',{id:'abc',sources:[]})+': keep-alive\n\n'+frame('delta',text)+(end?frame('done',end):'');
+    const stream=()=>new Response(new ReadableStream({start(out){
+      for(const byte of new TextEncoder().encode(raw))out.enqueue(Uint8Array.of(byte));
+      out.close();
+    }}),{headers:{'content-type':'text/event-stream'}});
+    let calls=0;
+    const direct=sendChatMessage({message:'test',endpoint:'/api/v1/ai/chat',fetch:async()=>{calls++;return stream()}});
+    if(valid)assert.equal((await direct).id,'abc');else await assert.rejects(direct,/INCOMPLETE|INTERRUPTED/);
+    assert.equal(calls,1);
+    const proxy=readSSEStream(legacyChatResponse(stream(),false),()=>{});
+    if(valid)await proxy;else await assert.rejects(proxy,/UNAVAILABLE/);
+  }
+});

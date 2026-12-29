@@ -183,6 +183,7 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("text/event-stream")) {
     let answer = "";
+    let sourceId = "";
     let id = "";
     let sources: ChatSource[] = [];
     let usage: ChatResponse["usage"];
@@ -191,7 +192,10 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
         params.onStatus?.(data);
       } else if (event === "sources" && data && typeof data === "object") {
         const obj = data as Record<string, unknown>;
-        if (typeof obj.id === "string") id = obj.id;
+        if (obj.id !== undefined) {
+          if (typeof obj.id !== "string" || !obj.id.trim() || (sourceId && sourceId !== obj.id)) throw new Error("INCOMPLETE");
+          sourceId = obj.id;
+        }
         sources = sanitizeSources(obj.sources);
         params.onSources?.(sources);
       } else if (event === "delta" && typeof data === "string") {
@@ -205,7 +209,7 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
         }
       }
     });
-    if (!id || !answer) throw new Error("INCOMPLETE");
+    if (!id.trim() || (sourceId && id !== sourceId) || !answer.trim()) throw new Error("INCOMPLETE");
     return { id, done: true, answer, sources, usage };
   }
 
@@ -216,7 +220,7 @@ export async function sendChatMessage(params: SendMessageParams): Promise<ChatRe
   const answer = typeof data.answer === "string" ? data.answer : "";
   const id = typeof data.id === "string" ? data.id : "";
   const sources = sanitizeSources(data.sources);
-  if (!id || !answer) throw new Error("INCOMPLETE");
+  if (!id.trim() || !answer.trim() || (data.done !== undefined && data.done !== true)) throw new Error("INCOMPLETE");
   params.onSources?.(sources);
   params.onDelta?.(answer);
   return {

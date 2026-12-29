@@ -338,7 +338,7 @@ test("SEO/GEO builders produce valid JSON-LD, XML Sitemap, and llms.txt", () => 
 });
 
 test("getAiContext preserves the retrieval mode reported by the server", async () => {
-  for (const mode of ["hybrid", "fts"] as const) {
+  for (const mode of ["hybrid", "fts", "vector"] as const) {
     const client = createKlozonClient({
       baseUrl: "http://localhost:8080",
       fetch: async () =>
@@ -732,4 +732,14 @@ test("workflowStream invokes selected synchronous AI workflow with optional dele
     () => client.workflowStream({ workflow: "crm-assistant", subject: "bad subject!" }),
     /Invalid delegated subject/,
   );
+});
+
+test("search preserves the server-selected retrieval mode", async () => {
+  for (const mode of ["fts", "hybrid", "vector"] as const) {
+    const client = createKlozonClient({
+      baseUrl: "http://localhost:8080",
+      fetch: async () => Response.json({ ok: true, data: [], meta: { mode }, error: null }),
+    });
+    assert.equal((await client.search("example")).meta?.mode, mode);
+  }
 });

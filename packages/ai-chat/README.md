@@ -90,3 +90,7 @@ Customize via CSS variables on `klozon-chat` or `cssVars`:
 - `--chat-accent`, `--chat-accent-dark`, `--chat-bg`, `--chat-text`, `--chat-muted`, `--chat-border`, `--chat-surface`, `--chat-user-bg`, `--chat-user-color`, `--chat-header-bg`, `--chat-header-color`, `--chat-radius`, `--chat-width`, `--chat-height`, `--chat-offset-x`, `--chat-offset-y`, `--chat-font`, `--chat-font-mono`, `--chat-shadow`, `--chat-z-index`
 
 Exposed `::part(...)` targets: `launcher`, `panel`, `header`, `logo`, `messages`, `message-user`, `message-assistant`, `markdown`, `prompt-actions`, `actions`, `quick-actions`, `composer`, `send`, `footer`.
+
+### Stream completion
+
+Treat a reply as complete only after nonempty text and a final done event with an ID. If sources includes an ID it must match. SSE comments keep the connection alive. A partial answer is unsafe to execute. Never automatically replay a billed request.

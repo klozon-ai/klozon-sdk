@@ -127,12 +127,15 @@ export interface ApiErrorBody {
   message: string;
 }
 
+/** Effective response mode. The fulltext workspace setting is reported as fts. */
+export type RetrievalMode = "fts" | "vector" | "hybrid";
+
 export interface ApiResponse<T> {
   ok: boolean;
   data: T;
   meta?: {
     pagination?: PaginationMeta;
-    mode?: "fts" | "hybrid";
+    mode?: RetrievalMode;
     [key: string]: unknown;
   };
   error: ApiErrorBody | null;
@@ -307,6 +310,8 @@ export interface AiContextOptions extends RequestOptions<AiContextResult> {
 }
 
 export interface AiContextSource {
+  /** Localized citation label for this section. */
+  name?: string;
   href?: string;
   heading?: string;
   type: string;
@@ -321,8 +326,8 @@ export interface AiContextResult {
   contextText: string;
   sources: AiContextSource[];
   meta: {
-    /** Retrieval mode reported by the server; hybrid is used when embeddings are available. */
-    mode: "fts" | "hybrid";
+    /** Actual server retrieval mode. Hybrid falls back to fts when semantic retrieval is unavailable. */
+    mode: RetrievalMode;
     totalCandidates: number;
     truncated: boolean;
   };
